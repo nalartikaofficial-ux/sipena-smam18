@@ -9,7 +9,6 @@ import {
   Cpu,
   Database,
   ExternalLink,
-  HardDrive,
   RefreshCw,
 } from 'lucide-react';
 
@@ -25,8 +24,6 @@ interface HealthCheckResult {
 
 const SUPABASE_OBSERVABILITY_URL =
   'https://supabase.com/dashboard/project/ljkbzxczfwtbvhkjziwq/observability';
-const SUPABASE_USAGE_URL =
-  'https://supabase.com/dashboard/project/ljkbzxczfwtbvhkjziwq/settings/usage';
 
 function getLoadStatus(latencyMs: number | null): {
   label: string;
@@ -295,20 +292,10 @@ export function SupabaseHealthMonitor() {
             href={SUPABASE_OBSERVABILITY_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-blue-200/90 bg-blue-50/70 hover:bg-blue-100/80 text-blue-900 text-xs font-bold transition-colors"
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-blue-200/90 bg-blue-50/70 hover:bg-blue-100/80 text-blue-900 text-xs font-bold transition-colors"
           >
             <Cpu className="w-4 h-4 shrink-0" />
-            <span>Monitor CPU &amp; RAM</span>
-            <ExternalLink className="w-3.5 h-3.5 opacity-70 shrink-0" />
-          </a>
-          <a
-            href={SUPABASE_USAGE_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-indigo-200/90 bg-indigo-50/70 hover:bg-indigo-100/80 text-indigo-900 text-xs font-bold transition-colors"
-          >
-            <HardDrive className="w-4 h-4 shrink-0" />
-            <span>Cek Kuota Penyimpanan</span>
+            <span>Buka Grafik CPU Supabase</span>
             <ExternalLink className="w-3.5 h-3.5 opacity-70 shrink-0" />
           </a>
         </div>
