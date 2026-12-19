@@ -10,6 +10,7 @@ import {
   Clock,
   Cpu,
   Database,
+  GripVertical,
   HelpCircle,
   KeyRound,
   Lock,
@@ -70,9 +71,9 @@ export default function HomePage() {
   const [showGuide, setShowGuide] = useState(false);
   const [previewSeconds, setPreviewSeconds] = useState<number>(INITIAL_PREVIEW_SECONDS);
   const [activeChip, setActiveChip] = useState<string | null>(null);
-  const [matches, setMatches] = useState<Record<string, string>>({
-    gaya: 'Newton (N)',
-  });
+  const [draggedChip, setDraggedChip] = useState<string | null>(null);
+  const [dragOverItem, setDragOverItem] = useState<string | null>(null);
+  const [matches, setMatches] = useState<Record<string, string>>({});
   const [settings, setSettings] = useState<AppSettings>({
     logoUrl: '',
     title: 'Sistem Penilaian Akademik ( SIPENA )',
@@ -118,6 +119,21 @@ export default function HomePage() {
     return () => clearInterval(interval);
   }, [view]);
 
+  const assignChipToItem = (itemId: string, chip: string) => {
+    setMatches((prev) => {
+      const next: Record<string, string> = {};
+      // Ensure each chip is only assigned once
+      for (const [k, v] of Object.entries(prev)) {
+        if (v !== chip && k !== itemId) {
+          next[k] = v;
+        }
+      }
+      next[itemId] = chip;
+      return next;
+    });
+    setActiveChip(null);
+  };
+
   const handleAssignMatch = (itemId: string) => {
     if (!activeChip) {
       // Clicking an already assigned slot clears it so the user can re-pair
@@ -130,26 +146,53 @@ export default function HomePage() {
       }
       return;
     }
+    assignChipToItem(itemId, activeChip);
+  };
 
-    setMatches((prev) => {
-      const next: Record<string, string> = {};
-      // Ensure each chip is only assigned once
-      for (const [k, v] of Object.entries(prev)) {
-        if (v !== activeChip && k !== itemId) {
-          next[k] = v;
-        }
-      }
-      next[itemId] = activeChip;
-      return next;
-    });
-    setActiveChip(null);
+  const handleChipDragStart = (e: React.DragEvent<HTMLButtonElement>, chip: string) => {
+    e.dataTransfer.setData('text/plain', chip);
+    e.dataTransfer.effectAllowed = 'move';
+    setDraggedChip(chip);
+    setActiveChip(chip);
+  };
+
+  const handleChipDragEnd = () => {
+    setDraggedChip(null);
+    setDragOverItem(null);
+  };
+
+  const handleSlotDragOver = (e: React.DragEvent<HTMLButtonElement>, itemId: string) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (dragOverItem !== itemId) {
+      setDragOverItem(itemId);
+    }
+  };
+
+  const handleSlotDragLeave = (itemId: string) => {
+    if (dragOverItem === itemId) {
+      setDragOverItem(null);
+    }
+  };
+
+  const handleSlotDrop = (e: React.DragEvent<HTMLButtonElement>, itemId: string) => {
+    e.preventDefault();
+    const chip = e.dataTransfer.getData('text/plain') || draggedChip;
+    if (chip && MATCHING_CHIPS.includes(chip)) {
+      assignChipToItem(itemId, chip);
+    }
+    setDraggedChip(null);
+    setDragOverItem(null);
   };
 
   const handleResetPreview = () => {
     setMatches({});
     setActiveChip(null);
+    setDraggedChip(null);
+    setDragOverItem(null);
   };
 
+  const filledCount = Object.keys(matches).length;
   const correctCount = MATCHING_ITEMS.filter((item) => matches[item.id] === item.correct).length;
   const usedChips = new Set(Object.values(matches));
 
@@ -476,43 +519,44 @@ export default function HomePage() {
                       </div>
 
                       {/* Instruksi Soal */}
-                      <div className="flex items-start justify-between gap-3">
-                        <p className="text-xs sm:text-sm text-slate-700 leading-relaxed font-medium">
-                          Pasangkan besaran fisika berikut dengan satuan SI yang tepat:
-                        </p>
-                        <button
-                          type="button"
-                          onClick={handleResetPreview}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-blue-700 hover:bg-blue-50 border border-slate-200 transition-colors shrink-0 cursor-pointer"
-                        >
-                          <RotateCcw className="w-3 h-3" />
-                          <span>Reset Preview</span>
-                        </button>
-                      </div>
+                      <p className="text-xs sm:text-sm text-slate-700 leading-relaxed font-medium">
+                        Pasangkan besaran fisika berikut dengan satuan SI yang tepat:
+                      </p>
 
                       {/* Daftar Chip Jawaban Kanan */}
                       <div className="space-y-1.5">
                         <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                          Pilih Satuan SI, lalu ketuk kotak pasangan di bawah
+                          Tarik (drag) atau ketuk satuan SI, lalu letakkan di kotak pasangan
                         </p>
                         <div className="flex flex-wrap gap-2">
                           {MATCHING_CHIPS.map((chip) => {
                             const isActive = activeChip === chip;
+                            const isDragging = draggedChip === chip;
                             const isUsed = usedChips.has(chip);
                             return (
                               <button
                                 key={chip}
                                 type="button"
+                                draggable={true}
+                                onDragStart={(e) => handleChipDragStart(e, chip)}
+                                onDragEnd={handleChipDragEnd}
                                 onClick={() => setActiveChip(isActive ? null : chip)}
-                                className={`px-3 py-1.5 rounded-lg border text-xs font-bold transition-all cursor-pointer ${
-                                  isActive
-                                    ? 'bg-blue-700 border-blue-700 text-white shadow-sm ring-2 ring-blue-200'
-                                    : isUsed
-                                      ? 'bg-slate-100 border-slate-200 text-slate-400 hover:border-slate-300 hover:text-slate-600'
-                                      : 'bg-white border-blue-200 text-blue-800 hover:bg-blue-50 hover:border-blue-400'
+                                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-bold transition-all select-none cursor-grab active:cursor-grabbing ${
+                                  isDragging
+                                    ? 'opacity-50 scale-95 bg-blue-100 border-blue-400 text-blue-800'
+                                    : isActive
+                                      ? 'bg-blue-700 border-blue-700 text-white shadow-sm ring-2 ring-blue-200'
+                                      : isUsed
+                                        ? 'bg-slate-100 border-slate-200 text-slate-400 hover:border-slate-300 hover:text-slate-600'
+                                        : 'bg-white border-blue-200 text-blue-800 hover:bg-blue-50 hover:border-blue-400 shadow-2xs'
                                 }`}
                               >
-                                {chip}
+                                <GripVertical
+                                  className={`w-3.5 h-3.5 shrink-0 ${
+                                    isActive ? 'text-blue-200' : 'text-slate-400'
+                                  }`}
+                                />
+                                <span>{chip}</span>
                               </button>
                             );
                           })}
@@ -525,16 +569,17 @@ export default function HomePage() {
                           const assigned = matches[item.id];
                           const isCorrect = assigned === item.correct;
                           const isWrong = Boolean(assigned) && !isCorrect;
+                          const isDragOver = dragOverItem === item.id;
                           return (
                             <div
                               key={item.id}
                               className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border transition-all ${
-                                isCorrect
-                                  ? 'bg-emerald-50/90 border-emerald-300'
-                                  : isWrong
-                                    ? 'bg-rose-50/70 border-rose-200'
-                                    : activeChip
-                                      ? 'bg-blue-50/40 border-blue-200'
+                                isDragOver
+                                  ? 'bg-blue-50/70 border-blue-300'
+                                  : isCorrect
+                                    ? 'bg-emerald-50/90 border-emerald-300'
+                                    : isWrong
+                                      ? 'bg-rose-50/70 border-rose-200'
                                       : 'bg-slate-50/80 border-slate-200'
                               }`}
                             >
@@ -545,19 +590,27 @@ export default function HomePage() {
                               <button
                                 type="button"
                                 onClick={() => handleAssignMatch(item.id)}
-                                className={`w-full sm:w-44 min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-bold flex items-center justify-between gap-2 transition-all cursor-pointer ${
-                                  isCorrect
-                                    ? 'bg-emerald-100/80 border-emerald-400 text-emerald-900'
-                                    : isWrong
-                                      ? 'bg-white border-rose-300 text-rose-700'
-                                      : activeChip
-                                        ? 'bg-white border-dashed border-blue-500 text-blue-700 hover:bg-blue-50'
-                                        : 'bg-white border-dashed border-slate-300 text-slate-400 hover:border-slate-400'
+                                onDragOver={(e) => handleSlotDragOver(e, item.id)}
+                                onDragLeave={() => handleSlotDragLeave(item.id)}
+                                onDrop={(e) => handleSlotDrop(e, item.id)}
+                                className={`w-full sm:w-48 min-h-[38px] px-3 py-1.5 rounded-lg border text-xs font-bold flex items-center justify-between gap-2 transition-all cursor-pointer ${
+                                  isDragOver
+                                    ? 'bg-blue-50 border-2 border-dashed border-blue-500 text-blue-700'
+                                    : isCorrect
+                                      ? 'bg-emerald-100/80 border-emerald-400 text-emerald-900'
+                                      : isWrong
+                                        ? 'bg-white border-rose-300 text-rose-700 hover:bg-rose-50'
+                                        : 'bg-white border-dashed border-slate-300 text-slate-400 hover:border-blue-400 hover:text-slate-500'
                                 }`}
                               >
-                                <span className="truncate">
-                                  {assigned || (activeChip ? `Pasangkan "${activeChip}"` : 'Ketuk untuk isi')}
-                                </span>
+                                {assigned ? (
+                                  <span className="truncate">{assigned}</span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1.5 font-medium truncate">
+                                    <ArrowRight className="w-3 h-3 shrink-0 opacity-70" />
+                                    <span>Tarik jawaban ke sini</span>
+                                  </span>
+                                )}
                                 {isCorrect && (
                                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                                 )}
@@ -567,8 +620,8 @@ export default function HomePage() {
                         })}
                       </div>
 
-                      {/* Feedback Ringkas */}
-                      <div className="flex items-center justify-between gap-2 pt-1 text-xs">
+                      {/* Feedback Ringkas & Reset Preview */}
+                      <div className="flex items-center justify-between gap-2 pt-1 min-h-[28px] text-xs">
                         <span
                           className={`font-semibold ${
                             correctCount === MATCHING_ITEMS.length
@@ -580,9 +633,21 @@ export default function HomePage() {
                             ? 'Hebat! Semua pasangan sudah benar.'
                             : `Pasangan benar: ${correctCount} / ${MATCHING_ITEMS.length}`}
                         </span>
-                        <span className="text-[11px] text-slate-400 hidden sm:inline">
-                          Klik pasangan untuk melepas
-                        </span>
+
+                        {filledCount > 0 ? (
+                          <button
+                            type="button"
+                            onClick={handleResetPreview}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:text-blue-700 hover:bg-blue-50 border border-slate-200 transition-colors shrink-0 cursor-pointer"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            <span>Reset Preview</span>
+                          </button>
+                        ) : (
+                          <span className="text-[11px] text-slate-400 hidden sm:inline">
+                            Klik pasangan untuk melepas
+                          </span>
+                        )}
                       </div>
                     </div>
 
