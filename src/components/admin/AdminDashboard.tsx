@@ -50,6 +50,7 @@ import { getAppSettings } from '@/lib/exam-service';
 import { exportRekapNilaiExcel } from '@/lib/excel-export';
 import { normalizeDriveImageUrl } from '@/lib/supabase';
 import { QuestionEditorModal } from './QuestionEditorModal';
+import { SupabaseHealthMonitor } from './SupabaseHealthMonitor';
 import { MathRenderer } from '@/components/MathRenderer';
 
 interface AdminDashboardProps {
@@ -1409,7 +1410,10 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
 
           {/* TAB 5: PENGATURAN */}
           {activeTab === 'pengaturan' && (
-            <div className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-sm max-w-2xl">
+            <div className="space-y-6 max-w-3xl">
+              {staff.role === 'admin' && <SupabaseHealthMonitor />}
+
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-sm">
               <div className="mb-6">
                 <h2 className="text-base sm:text-lg font-black text-blue-950">
                   Pengaturan Identitas Sekolah
@@ -1468,6 +1472,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                   </button>
                 </div>
               </form>
+              </div>
             </div>
           )}
         </main>
