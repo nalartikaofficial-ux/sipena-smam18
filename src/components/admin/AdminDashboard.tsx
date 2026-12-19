@@ -2,20 +2,26 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Ban,
   BookOpen,
+  CheckCircle,
   Download,
+  Edit3,
+  Eye,
   FileSpreadsheet,
   GraduationCap,
   LogOut,
+  Menu,
   Plus,
   RefreshCw,
+  RotateCcw,
+  Search,
   Settings,
+  ShieldCheck,
   Trash2,
   Upload,
   Users,
-  CheckCircle,
-  Ban,
-  Edit3,
+  X,
 } from 'lucide-react';
 import type { AppSettings, ButirSoal, Guru, PaketSoal, StaffSession } from '@/types';
 import {
@@ -42,6 +48,7 @@ import {
 } from '@/lib/admin-service';
 import { getAppSettings } from '@/lib/exam-service';
 import { exportRekapNilaiExcel } from '@/lib/excel-export';
+import { normalizeDriveImageUrl } from '@/lib/supabase';
 import { QuestionEditorModal } from './QuestionEditorModal';
 import { MathRenderer } from '@/components/MathRenderer';
 
@@ -57,6 +64,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
     staff.role === 'proktor' ? 'siswa' : 'soal'
   );
   const [loading, setLoading] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Data states
   const [paketList, setPaketList] = useState<PaketSoal[]>([]);
@@ -77,14 +85,17 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
     open: boolean;
     item?: ButirSoal | null;
   }>({ open: false });
+  const [previewSoal, setPreviewSoal] = useState<ButirSoal | null>(null);
   const [siswaModal, setSiswaModal] = useState<Partial<SiswaRow> | null>(null);
   const [guruModal, setGuruModal] = useState<Partial<Guru> | null>(null);
 
-  // Filters
+  // Cascading Filters & Quick Search
   const [filterTingkat, setFilterTingkat] = useState('');
-  const [filterKelas, setFilterKelas] = useState('');
   const [filterMapel, setFilterMapel] = useState('');
+  const [filterKelas, setFilterKelas] = useState('');
+  const [filterRuang, setFilterRuang] = useState('');
   const [filterStatusSiswa, setFilterStatusSiswa] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
 
   const refreshAll = useCallback(async () => {
     setLoading(true);
@@ -118,7 +129,8 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
 
   // CSV Template & Import
   const handleDownloadCsvTemplate = () => {
-    const header = 'nomor_soal;jenis_soal;pertanyaan;gambar_url;opsi_a;opsi_b;opsi_c;opsi_d;opsi_e;kunci_jawaban\n';
+    const header =
+      'nomor_soal;jenis_soal;pertanyaan;gambar_url;opsi_a;opsi_b;opsi_c;opsi_d;opsi_e;kunci_jawaban\n';
     const sample1 = '1;PG;Berapakah hasil dari 2 + 2 ?;;3;4;5;6;7;B\n';
     const sample2 = '2;PGK_MCMA;Pilih bilangan genap di bawah ini:;;1;2;3;4;5;B,D\n';
     const blob = new Blob([header + sample1 + sample2], { type: 'text/csv;charset=utf-8;' });
@@ -166,614 +178,1300 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
     e.target.value = '';
   };
 
+  const resetFilters = () => {
+    setFilterTingkat('');
+    setFilterMapel('');
+    setFilterKelas('');
+    setFilterRuang('');
+    setFilterStatusSiswa('');
+    setSearchQuery('');
+  };
+
+  // Dynamic cascading filter options (Jenjang -> Mapel -> Kelas -> Ruang)
+  const tingkatOptions = useMemo(() => {
+    const set = new Set<string>();
+    siswaList.forEach((s) => s.tingkat && set.add(s.tingkat));
+    nilaiList.forEach((n) => n.tingkat && set.add(n.tingkat));
+    paketList.forEach((p) => p.tingkat && set.add(p.tingkat));
+    return Array.from(set).sort();
+  }, [siswaList, nilaiList, paketList]);
+
+  const mapelOptions = useMemo(() => {
+    const set = new Set<string>();
+    nilaiList
+      .filter((n) => !filterTingkat || n.tingkat === filterTingkat)
+      .forEach((n) => n.mata_pelajaran && set.add(n.mata_pelajaran));
+    paketList
+      .filter((p) => !filterTingkat || p.tingkat === filterTingkat)
+      .forEach((p) => p.mata_pelajaran && set.add(p.mata_pelajaran));
+    return Array.from(set).sort();
+  }, [nilaiList, paketList, filterTingkat]);
+
+  const kelasOptions = useMemo(() => {
+    const set = new Set<string>();
+    siswaList
+      .filter((s) => !filterTingkat || s.tingkat === filterTingkat)
+      .forEach((s) => s.kelas && set.add(s.kelas));
+    nilaiList
+      .filter(
+        (n) =>
+          (!filterTingkat || n.tingkat === filterTingkat) &&
+          (!filterMapel || n.mata_pelajaran === filterMapel)
+      )
+      .forEach((n) => n.kelas && set.add(n.kelas));
+    return Array.from(set).sort();
+  }, [siswaList, nilaiList, filterTingkat, filterMapel]);
+
+  const ruangOptions = useMemo(() => {
+    const set = new Set<string>();
+    siswaList
+      .filter(
+        (s) =>
+          (!filterTingkat || s.tingkat === filterTingkat) &&
+          (!filterKelas || s.kelas === filterKelas)
+      )
+      .forEach((s) => s.ruang && set.add(s.ruang));
+    return Array.from(set).sort();
+  }, [siswaList, filterTingkat, filterKelas]);
+
+  const hasActiveFilter = Boolean(
+    filterTingkat || filterMapel || filterKelas || filterRuang || filterStatusSiswa || searchQuery
+  );
+
   const filteredSiswa = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return siswaList.filter((s) => {
       if (filterTingkat && s.tingkat !== filterTingkat) return false;
       if (filterKelas && s.kelas !== filterKelas) return false;
+      if (filterRuang && s.ruang !== filterRuang) return false;
       if (filterStatusSiswa && s.status !== filterStatusSiswa) return false;
+      if (
+        q &&
+        !(
+          (s.no_peserta || '').toLowerCase().includes(q) ||
+          (s.nama_lengkap || '').toLowerCase().includes(q) ||
+          (s.kelas || '').toLowerCase().includes(q) ||
+          (s.ruang || '').toLowerCase().includes(q)
+        )
+      ) {
+        return false;
+      }
       return true;
     });
-  }, [siswaList, filterTingkat, filterKelas, filterStatusSiswa]);
+  }, [siswaList, filterTingkat, filterKelas, filterRuang, filterStatusSiswa, searchQuery]);
 
   const filteredNilai = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return nilaiList.filter((n) => {
       if (filterTingkat && n.tingkat !== filterTingkat) return false;
-      if (filterKelas && n.kelas !== filterKelas) return false;
       if (filterMapel && n.mata_pelajaran !== filterMapel) return false;
+      if (filterKelas && n.kelas !== filterKelas) return false;
+      if (
+        q &&
+        !(
+          (n.no_peserta || '').toLowerCase().includes(q) ||
+          (n.nama_lengkap || '').toLowerCase().includes(q) ||
+          (n.kelas || '').toLowerCase().includes(q) ||
+          (n.mata_pelajaran || '').toLowerCase().includes(q)
+        )
+      ) {
+        return false;
+      }
       return true;
     });
-  }, [nilaiList, filterTingkat, filterKelas, filterMapel]);
+  }, [nilaiList, filterTingkat, filterKelas, filterMapel, searchQuery]);
 
-  const visibleTabs: { id: TabId; label: string; icon: React.ReactNode }[] = [
+  const filteredPaket = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return paketList.filter((p) => {
+      if (filterTingkat && p.tingkat !== filterTingkat) return false;
+      if (filterMapel && p.mata_pelajaran !== filterMapel) return false;
+      if (
+        q &&
+        !(
+          (p.kode_soal || '').toLowerCase().includes(q) ||
+          (p.mata_pelajaran || '').toLowerCase().includes(q) ||
+          (p.token || '').toLowerCase().includes(q)
+        )
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [paketList, filterTingkat, filterMapel, searchQuery]);
+
+  const filteredGuru = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return guruList;
+    return guruList.filter(
+      (g) =>
+        (g.nama || '').toLowerCase().includes(q) ||
+        (g.username || '').toLowerCase().includes(q) ||
+        (g.mata_pelajaran || '').toLowerCase().includes(q)
+    );
+  }, [guruList, searchQuery]);
+
+  // Quick Stats
+  const siswaAktifCount = siswaList.filter((s) => s.status === 'Aktif').length;
+  const siswaTerkunciCount = siswaList.filter((s) => s.status !== 'Aktif').length;
+  const avgNilai =
+    filteredNilai.length > 0
+      ? (
+          filteredNilai.reduce((acc, cur) => acc + (Number(cur.nilai) || 0), 0) /
+          filteredNilai.length
+        ).toFixed(1)
+      : '0.0';
+
+  const visibleTabs: { id: TabId; label: string; shortLabel: string; icon: React.ReactNode }[] = [
     ...(staff.role !== 'proktor'
-      ? [{ id: 'soal' as TabId, label: 'Paket & Butir Soal', icon: <BookOpen className="w-4 h-4" /> }]
+      ? [
+          {
+            id: 'soal' as TabId,
+            label: 'Paket & Butir Soal',
+            shortLabel: 'Paket Soal',
+            icon: <BookOpen className="w-4 h-4 shrink-0" />,
+          },
+        ]
       : []),
-    { id: 'nilai' as TabId, label: 'Rekap Nilai', icon: <FileSpreadsheet className="w-4 h-4" /> },
+    {
+      id: 'nilai' as TabId,
+      label: 'Rekap Nilai',
+      shortLabel: 'Rekap Nilai',
+      icon: <FileSpreadsheet className="w-4 h-4 shrink-0" />,
+    },
     ...(staff.role !== 'guru'
-      ? [{ id: 'siswa' as TabId, label: 'Data Siswa', icon: <Users className="w-4 h-4" /> }]
+      ? [
+          {
+            id: 'siswa' as TabId,
+            label: 'Data Siswa',
+            shortLabel: 'Data Siswa',
+            icon: <Users className="w-4 h-4 shrink-0" />,
+          },
+        ]
       : []),
     ...(staff.role === 'admin'
       ? [
-          { id: 'guru' as TabId, label: 'Data Guru', icon: <GraduationCap className="w-4 h-4" /> },
-          { id: 'pengaturan' as TabId, label: 'Pengaturan', icon: <Settings className="w-4 h-4" /> },
+          {
+            id: 'guru' as TabId,
+            label: 'Data Guru',
+            shortLabel: 'Data Guru',
+            icon: <GraduationCap className="w-4 h-4 shrink-0" />,
+          },
+          {
+            id: 'pengaturan' as TabId,
+            label: 'Pengaturan',
+            shortLabel: 'Pengaturan',
+            icon: <Settings className="w-4 h-4 shrink-0" />,
+          },
         ]
       : []),
   ];
 
-  return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
-      {/* Header */}
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <div>
-            <h1 className="text-base sm:text-lg font-bold text-slate-900">
-              Panel {staff.role.toUpperCase()} — SIPENA
-            </h1>
-            <p className="text-xs text-slate-500">
-              Login sebagai: <span className="font-semibold text-slate-700">{staff.nama}</span>
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={refreshAll}
-              disabled={loading}
-              className="p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100"
-              title="Refresh Data"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            </button>
-            <button
-              type="button"
-              onClick={onLogout}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold hover:bg-rose-100"
-            >
-              <LogOut className="w-4 h-4" />
-              <span>Keluar</span>
-            </button>
+  const activeTabMeta = visibleTabs.find((t) => t.id === activeTab);
+
+  const renderSidebarContent = (isMobile = false) => (
+    <div className="flex flex-col h-full">
+      {/* Brand */}
+      <div className="px-5 py-5 border-b border-slate-100 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-3 min-w-0">
+          {settings.logoUrl ? (
+            <img
+              src={settings.logoUrl}
+              alt="Logo"
+              className="w-10 h-10 rounded-xl object-contain bg-slate-50 border border-slate-200/80 p-1 shrink-0"
+            />
+          ) : (
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-950 to-indigo-700 text-white flex items-center justify-center font-black text-sm shadow-sm shrink-0">
+              18
+            </div>
+          )}
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span className="text-sm font-black text-blue-950 tracking-tight leading-none">
+                SIPENA
+              </span>
+              <span className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200/70 text-[9px] font-bold uppercase tracking-wider leading-none">
+                {staff.role}
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-500 truncate mt-1">Panel Manajemen CBT</p>
           </div>
         </div>
+        {isMobile && (
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(false)}
+            aria-label="Tutup menu"
+            className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        )}
+      </div>
 
-        {/* Tabs */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex gap-1 overflow-x-auto border-t border-slate-100">
-          {visibleTabs.map((t) => (
+      {/* Live Sync Pill */}
+      <div className="px-4 pt-4 pb-2">
+        <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-50/80 border border-emerald-200/70">
+          <span className="relative flex h-2 w-2 shrink-0">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+          </span>
+          <span className="text-[11px] font-bold text-emerald-800 tracking-wide">
+            Live Sync Aktif
+          </span>
+        </div>
+      </div>
+
+      {/* Navigation Items */}
+      <nav className="flex-1 px-3 py-3 space-y-1 overflow-y-auto" aria-label="Menu Dashboard">
+        <p className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          Menu Utama
+        </p>
+        {visibleTabs.map((t) => {
+          const isActive = activeTab === t.id;
+          return (
             <button
               key={t.id}
               type="button"
-              onClick={() => setActiveTab(t.id)}
-              className={`inline-flex items-center gap-2 px-4 py-3 text-xs sm:text-sm font-semibold border-b-2 whitespace-nowrap transition-colors ${
-                activeTab === t.id
-                  ? 'border-blue-600 text-blue-600'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
+              onClick={() => {
+                setActiveTab(t.id);
+                setSidebarOpen(false);
+              }}
+              className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
+                isActive
+                  ? 'bg-gradient-to-r from-blue-950 to-indigo-800 text-white shadow-md shadow-blue-950/15'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-blue-950'
               }`}
             >
-              {t.icon}
-              <span>{t.label}</span>
+              <span className={isActive ? 'text-blue-200' : 'text-slate-400'}>{t.icon}</span>
+              <span className="truncate">{t.label}</span>
             </button>
-          ))}
-        </div>
-      </header>
+          );
+        })}
+      </nav>
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
-        {/* TAB 1: PAKET & BUTIR SOAL */}
-        {activeTab === 'soal' && (
-          <div className="space-y-6">
-            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-base font-bold text-slate-900">Daftar Paket Soal</h2>
+      {/* Staff Profile & Logout */}
+      <div className="p-4 border-t border-slate-100 space-y-2.5 bg-slate-50/50">
+        <div className="flex items-center gap-2.5 px-2">
+          <div className="w-9 h-9 rounded-xl bg-blue-100 text-blue-900 flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-slate-900 truncate">{staff.nama}</p>
+            <p className="text-[11px] text-slate-500 capitalize">{staff.role}</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onLogout}
+          className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-slate-200 hover:border-rose-200 text-xs font-bold transition-colors cursor-pointer"
+        >
+          <LogOut className="w-4 h-4" />
+          <span>Keluar dari Panel</span>
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-slate-50 flex">
+      {/* 1. Desktop Left Sidebar */}
+      <aside className="hidden lg:flex lg:w-64 lg:shrink-0 bg-white border-r border-slate-200/90 sticky top-0 h-screen flex-col">
+        {renderSidebarContent(false)}
+      </aside>
+
+      {/* Mobile / Tablet Slide-over Drawer */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-50 lg:hidden flex bg-slate-900/50 backdrop-blur-xs"
+          onClick={() => setSidebarOpen(false)}
+        >
+          <aside
+            className="w-72 max-w-[85vw] bg-white h-full shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {renderSidebarContent(true)}
+          </aside>
+        </div>
+      )}
+
+      {/* Main Column */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Top Bar */}
+        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-slate-200/90">
+          <div className="px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(true)}
+                aria-label="Buka menu navigasi"
+                className="lg:hidden p-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 shrink-0 cursor-pointer"
+              >
+                <Menu className="w-5 h-5" />
+              </button>
+              <div className="min-w-0">
+                <h1 className="text-base sm:text-lg font-black text-blue-950 tracking-tight truncate">
+                  {activeTabMeta?.label || 'Dashboard SIPENA'}
+                </h1>
+                <p className="text-[11px] sm:text-xs text-slate-500 truncate hidden sm:block">
+                  {settings.subtitle || 'SMA Muhammadiyah 18 Jakarta'} • Login sebagai{' '}
+                  <span className="font-semibold text-slate-700">{staff.nama}</span>
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200/70 text-[11px] font-bold text-emerald-700">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                Live Sync Aktif
+              </span>
+              <button
+                type="button"
+                onClick={refreshAll}
+                disabled={loading}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-xs font-semibold transition-colors disabled:opacity-60 cursor-pointer"
+                title="Refresh Data"
+              >
+                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-blue-700' : ''}`} />
+                <span className="hidden sm:inline">Refresh</span>
+              </button>
+              <button
+                type="button"
+                onClick={onLogout}
+                className="lg:hidden p-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200/80 hover:bg-rose-100 cursor-pointer"
+                title="Keluar"
+                aria-label="Keluar"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {/* Main Content Area */}
+        <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+          {/* Quick Stat Cards */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Paket Soal
+              </p>
+              <p className="text-2xl font-black text-blue-950 mt-1 tabular-nums">
+                {paketList.length}
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5">Tersedia di bank soal</p>
+            </div>
+            <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Siswa Aktif
+              </p>
+              <p className="text-2xl font-black text-emerald-700 mt-1 tabular-nums">
+                {siswaAktifCount}
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                {siswaTerkunciCount > 0
+                  ? `${siswaTerkunciCount} akun terkunci`
+                  : 'Semua akun aktif'}
+              </p>
+            </div>
+            <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Nilai Selesai
+              </p>
+              <p className="text-2xl font-black text-indigo-700 mt-1 tabular-nums">
+                {nilaiList.length}
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5">Rata-rata filter: {avgNilai}</p>
+            </div>
+            <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Data Guru
+              </p>
+              <p className="text-2xl font-black text-slate-900 mt-1 tabular-nums">
+                {guruList.length}
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5">Akun pengajar terdaftar</p>
+            </div>
+          </div>
+
+          {/* TAB 1: PAKET & BUTIR SOAL */}
+          {activeTab === 'soal' && (
+            <div className="space-y-6">
+              <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden">
+                <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-base sm:text-lg font-black text-blue-950">
+                      Daftar Paket Soal ({filteredPaket.length})
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Pilih paket untuk mengelola butir soal, token, dan import CSV
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPaketModal({
+                        kode_soal: '',
+                        tingkat: 'XII',
+                        mata_pelajaran: '',
+                        token: 'TOKEN1',
+                        waktu_menit: 60,
+                        status: 'Aktif',
+                        acak_soal: 'Ya',
+                      })
+                    }
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-900 to-indigo-700 hover:from-blue-950 hover:to-indigo-800 text-white text-xs font-bold shadow-md shadow-blue-900/15 transition-all whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Tambah Paket</span>
+                  </button>
+                </div>
+
+                {/* Filter Bar */}
+                <div className="px-5 sm:px-6 py-4 bg-slate-50/70 border-b border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      placeholder="Cari kode soal, mapel, token..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+                    />
+                  </div>
+                  <select
+                    value={filterTingkat}
+                    onChange={(e) => {
+                      setFilterTingkat(e.target.value);
+                      setFilterMapel('');
+                    }}
+                    className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                  >
+                    <option value="">Semua Jenjang / Tingkat</option>
+                    {tingkatOptions.map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={filterMapel}
+                    onChange={(e) => setFilterMapel(e.target.value)}
+                    className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                  >
+                    <option value="">Semua Mata Pelajaran</option>
+                    {mapelOptions.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                  {hasActiveFilter && (
+                    <button
+                      type="button"
+                      onClick={resetFilters}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-600 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Reset Filter</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm border-collapse min-w-[680px]">
+                    <thead>
+                      <tr className="bg-slate-50/90 text-slate-500 text-[11px] font-bold uppercase tracking-wider">
+                        <th className="px-5 py-3.5 border-b border-slate-200/80">Kode Soal</th>
+                        <th className="px-4 py-3.5 border-b border-slate-200/80">Tingkat</th>
+                        <th className="px-4 py-3.5 border-b border-slate-200/80">Mata Pelajaran</th>
+                        <th className="px-4 py-3.5 border-b border-slate-200/80">Token</th>
+                        <th className="px-4 py-3.5 border-b border-slate-200/80">Waktu</th>
+                        <th className="px-4 py-3.5 border-b border-slate-200/80">Status</th>
+                        <th className="px-5 py-3.5 border-b border-slate-200/80 text-right">
+                          Aksi
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredPaket.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={7}
+                            className="px-5 py-10 text-center text-sm text-slate-400"
+                          >
+                            Tidak ada paket soal yang sesuai filter.
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredPaket.map((pkg) => (
+                          <tr
+                            key={pkg.id}
+                            className={`transition-colors hover:bg-slate-50/80 ${
+                              selectedPaket?.id === pkg.id ? 'bg-indigo-50/50' : ''
+                            }`}
+                          >
+                            <td className="px-5 py-3.5 font-extrabold text-blue-950 font-mono text-xs sm:text-sm whitespace-nowrap">
+                              {pkg.kode_soal}
+                            </td>
+                            <td className="px-4 py-3.5">
+                              <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-bold">
+                                {pkg.tingkat}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3.5 font-semibold text-slate-800">
+                              {pkg.mata_pelajaran}
+                            </td>
+                            <td className="px-4 py-3.5">
+                              <span className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-800 border border-blue-200/70 font-mono text-xs font-bold tracking-wider">
+                                {pkg.token}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3.5 text-slate-600 whitespace-nowrap">
+                              {pkg.waktu_menit} mnt
+                            </td>
+                            <td className="px-4 py-3.5">
+                              <span
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                                  pkg.status === 'Aktif'
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+                                    : 'bg-slate-100 text-slate-600 border-slate-200'
+                                }`}
+                              >
+                                <span
+                                  className={`w-1.5 h-1.5 rounded-full ${
+                                    pkg.status === 'Aktif' ? 'bg-emerald-500' : 'bg-slate-400'
+                                  }`}
+                                />
+                                {pkg.status || 'Aktif'}
+                              </span>
+                            </td>
+                            <td className="px-5 py-3.5">
+                              <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                                <button
+                                  type="button"
+                                  onClick={() => handleSelectPaket(pkg)}
+                                  className="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-800 border border-blue-200/70 text-xs font-bold hover:bg-blue-100 transition-colors cursor-pointer"
+                                >
+                                  Kelola Soal
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setPaketModal(pkg)}
+                                  className="p-2 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-blue-50 transition-colors cursor-pointer"
+                                  title="Edit Paket"
+                                >
+                                  <Edit3 className="w-4 h-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    if (confirm(`Hapus paket ${pkg.kode_soal}?`)) {
+                                      await deletePaketSoal(pkg.id!);
+                                      refreshAll();
+                                    }
+                                  }}
+                                  className="p-2 rounded-lg text-rose-500 hover:bg-rose-50 transition-colors cursor-pointer"
+                                  title="Hapus Paket"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Butir Soal Section */}
+              {selectedPaket && (
+                <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-5 sm:p-6 space-y-5">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="text-base sm:text-lg font-black text-blue-950">
+                          Butir Soal: {selectedPaket.kode_soal}
+                        </h3>
+                        <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/70 text-xs font-bold">
+                          {selectedPaket.mata_pelajaran}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 mt-1">
+                        Total: <strong className="text-slate-700">{butirList.length}</strong> butir
+                        soal tersimpan
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleDownloadCsvTemplate}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap cursor-pointer"
+                      >
+                        <Download className="w-4 h-4 text-slate-500" />
+                        <span>Template CSV</span>
+                      </button>
+                      <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-blue-200 bg-blue-50 text-xs font-bold text-blue-800 hover:bg-blue-100 whitespace-nowrap cursor-pointer">
+                        <Upload className="w-4 h-4" />
+                        <span>Import CSV</span>
+                        <input
+                          type="file"
+                          accept=".csv"
+                          onChange={handleCsvUpload}
+                          className="hidden"
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (confirm('Hapus SEMUA butir soal di paket ini?')) {
+                            await deleteAllButirSoal(selectedPaket.kode_soal);
+                            setButirList([]);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200/80 text-xs font-bold hover:bg-rose-100 whitespace-nowrap cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                        <span>Hapus Semua</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setQuestionModal({ open: true, item: null })}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 shadow-xs whitespace-nowrap cursor-pointer"
+                      >
+                        <Plus className="w-4 h-4" />
+                        <span>Tambah Soal</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {butirList.length === 0 ? (
+                    <div className="py-10 text-center text-sm text-slate-400 rounded-2xl border border-dashed border-slate-200 bg-slate-50/50">
+                      Belum ada butir soal pada paket ini. Klik <strong>Tambah Soal</strong> atau{' '}
+                      <strong>Import CSV</strong>.
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {butirList.map((item, idx) => (
+                        <div
+                          key={item.id ?? idx}
+                          className="p-4 sm:p-5 rounded-2xl border border-slate-200/90 bg-slate-50/40 hover:bg-white hover:border-blue-200 transition-all flex flex-col sm:flex-row sm:items-start justify-between gap-4"
+                        >
+                          <div className="space-y-2 flex-1 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="px-2.5 py-0.5 rounded-lg bg-blue-950 text-white text-xs font-bold">
+                                No. {item.nomor_soal || idx + 1}
+                              </span>
+                              <span className="px-2.5 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200/60 text-[11px] font-bold">
+                                {item.jenis_soal}
+                              </span>
+                              <span className="text-[11px] font-mono font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-2.5 py-0.5 rounded-lg">
+                                Kunci: {item.kunci_jawaban}
+                              </span>
+                            </div>
+                            <div className="text-sm text-slate-800 line-clamp-2 leading-relaxed">
+                              <MathRenderer html={item.pertanyaan} />
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-start">
+                            <button
+                              type="button"
+                              onClick={() => setPreviewSoal(item)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:text-indigo-700 hover:border-indigo-300 hover:bg-indigo-50/50 text-xs font-semibold transition-colors cursor-pointer"
+                              title="Preview Soal"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>Preview</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setQuestionModal({ open: true, item })}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-blue-200/80 bg-blue-50 text-blue-800 hover:bg-blue-100 text-xs font-semibold transition-colors cursor-pointer"
+                              title="Edit Soal"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                              <span>Edit</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (confirm('Hapus butir soal ini?')) {
+                                  await deleteButirSoal(item.id!);
+                                  handleSelectPaket(selectedPaket);
+                                }
+                              }}
+                              className="p-2 rounded-lg text-rose-500 hover:bg-rose-50 transition-colors cursor-pointer"
+                              title="Hapus Soal"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 2: REKAP NILAI */}
+          {activeTab === 'nilai' && (
+            <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden">
+              <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-base sm:text-lg font-black text-blue-950">
+                    Rekap Nilai Ujian ({filteredNilai.length})
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Filter berdasarkan jenjang, mapel, dan kelas lalu unduh laporan Excel 2 sheet
+                  </p>
+                </div>
                 <button
                   type="button"
-                  onClick={() =>
-                    setPaketModal({
-                      kode_soal: '',
-                      tingkat: 'XII',
-                      mata_pelajaran: '',
-                      token: 'TOKEN1',
-                      waktu_menit: 60,
-                      status: 'Aktif',
-                      acak_soal: 'Ya',
-                    })
-                  }
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700"
+                  onClick={() => exportRekapNilaiExcel(filteredNilai)}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md shadow-emerald-600/20 whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <Plus className="w-4 h-4" />
-                  <span>Tambah Paket</span>
+                  <FileSpreadsheet className="w-4 h-4" />
+                  <span>Unduh Excel (2 Sheet)</span>
                 </button>
               </div>
 
+              {/* Cascading Filter Bar */}
+              <div className="px-5 sm:px-6 py-4 bg-slate-50/70 border-b border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                <div className="relative lg:col-span-2">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    placeholder="Cari NISN, nama siswa, kelas..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+                  />
+                </div>
+                <select
+                  value={filterTingkat}
+                  onChange={(e) => {
+                    setFilterTingkat(e.target.value);
+                    setFilterMapel('');
+                    setFilterKelas('');
+                  }}
+                  className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                >
+                  <option value="">Semua Jenjang</option>
+                  {tingkatOptions.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={filterMapel}
+                  onChange={(e) => {
+                    setFilterMapel(e.target.value);
+                    setFilterKelas('');
+                  }}
+                  className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                >
+                  <option value="">Semua Mapel</option>
+                  {mapelOptions.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={filterKelas}
+                  onChange={(e) => setFilterKelas(e.target.value)}
+                  className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                >
+                  <option value="">Semua Kelas</option>
+                  {kelasOptions.map((k) => (
+                    <option key={k} value={k}>
+                      {k}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {hasActiveFilter && (
+                <div className="px-5 sm:px-6 py-2 bg-blue-50/40 border-b border-slate-100 flex items-center justify-between text-xs">
+                  <span className="text-slate-600">
+                    Menampilkan <strong className="text-blue-950">{filteredNilai.length}</strong>{' '}
+                    data nilai
+                  </span>
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="inline-flex items-center gap-1 font-bold text-blue-700 hover:underline cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" /> Reset Filter
+                  </button>
+                </div>
+              )}
+
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm border-collapse">
+                <table className="w-full text-left text-sm border-collapse min-w-[720px]">
                   <thead>
-                    <tr className="bg-slate-50 text-slate-600 text-xs uppercase">
-                      <th className="p-3 border-b">Kode Soal</th>
-                      <th className="p-3 border-b">Tingkat</th>
-                      <th className="p-3 border-b">Mata Pelajaran</th>
-                      <th className="p-3 border-b">Token</th>
-                      <th className="p-3 border-b">Waktu</th>
-                      <th className="p-3 border-b text-right">Aksi</th>
+                    <tr className="bg-slate-50/90 text-slate-500 text-[11px] font-bold uppercase tracking-wider">
+                      <th className="px-5 py-3.5 border-b border-slate-200/80">NISN</th>
+                      <th className="px-4 py-3.5 border-b border-slate-200/80">Nama Lengkap</th>
+                      <th className="px-4 py-3.5 border-b border-slate-200/80">Kelas</th>
+                      <th className="px-4 py-3.5 border-b border-slate-200/80">Mata Pelajaran</th>
+                      <th className="px-4 py-3.5 border-b border-slate-200/80">Nilai</th>
+                      <th className="px-4 py-3.5 border-b border-slate-200/80">Status</th>
+                      <th className="px-4 py-3.5 border-b border-slate-200/80">Waktu Selesai</th>
+                      <th className="px-5 py-3.5 border-b border-slate-200/80 text-right">Aksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {paketList.map((pkg) => (
-                      <tr
-                        key={pkg.id}
-                        className={`hover:bg-slate-50 ${
-                          selectedPaket?.id === pkg.id ? 'bg-blue-50/50' : ''
-                        }`}
-                      >
-                        <td className="p-3 font-bold text-slate-900">{pkg.kode_soal}</td>
-                        <td className="p-3">{pkg.tingkat}</td>
-                        <td className="p-3 font-medium">{pkg.mata_pelajaran}</td>
-                        <td className="p-3 font-mono text-blue-700 font-bold">{pkg.token}</td>
-                        <td className="p-3">{pkg.waktu_menit} mnt</td>
-                        <td className="p-3 text-right space-x-2">
-                          <button
-                            type="button"
-                            onClick={() => handleSelectPaket(pkg)}
-                            className="px-3 py-1 rounded-lg bg-blue-50 text-blue-700 text-xs font-bold hover:bg-blue-100"
-                          >
-                            Kelola Soal
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setPaketModal(pkg)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"
-                          >
-                            <Edit3 className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              if (confirm(`Hapus paket ${pkg.kode_soal}?`)) {
-                                await deletePaketSoal(pkg.id!);
-                                refreshAll();
-                              }
-                            }}
-                            className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                    {filteredNilai.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={8}
+                          className="px-5 py-10 text-center text-sm text-slate-400"
+                        >
+                          Tidak ada data nilai yang sesuai filter.
                         </td>
                       </tr>
-                    ))}
+                    ) : (
+                      filteredNilai.map((n) => (
+                        <tr key={n.id} className="hover:bg-slate-50/80 transition-colors">
+                          <td className="px-5 py-3.5 font-mono text-xs text-slate-600">
+                            {n.no_peserta}
+                          </td>
+                          <td className="px-4 py-3.5 font-bold text-slate-900">
+                            {n.nama_lengkap}
+                          </td>
+                          <td className="px-4 py-3.5 text-slate-700 whitespace-nowrap">
+                            {n.kelas}
+                          </td>
+                          <td className="px-4 py-3.5 text-slate-700">{n.mata_pelajaran}</td>
+                          <td className="px-4 py-3.5">
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-blue-50 text-blue-900 font-extrabold text-sm tabular-nums">
+                              {n.nilai}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/70 text-[11px] font-bold">
+                              <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
+                              Selesai
+                            </span>
+                          </td>
+                          <td className="px-4 py-3.5 text-xs text-slate-500 whitespace-nowrap">
+                            {n.waktu_selesai}
+                          </td>
+                          <td className="px-5 py-3.5 text-right">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (confirm(`Hapus nilai ${n.nama_lengkap}?`)) {
+                                  await deleteNilai(n.id);
+                                  refreshAll();
+                                }
+                              }}
+                              className="p-2 rounded-lg text-rose-500 hover:bg-rose-50 transition-colors cursor-pointer"
+                              title="Hapus Nilai"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>
             </div>
+          )}
 
-            {selectedPaket && (
-              <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="text-base font-bold text-slate-900">
-                      Butir Soal: {selectedPaket.kode_soal} ({selectedPaket.mata_pelajaran})
-                    </h3>
-                    <p className="text-xs text-slate-500">Total: {butirList.length} soal</p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={handleDownloadCsvTemplate}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                    >
-                      <Download className="w-4 h-4" /> Template CSV
-                    </button>
-                    <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
-                      <Upload className="w-4 h-4" /> Import CSV
-                      <input
-                        type="file"
-                        accept=".csv"
-                        onChange={handleCsvUpload}
-                        className="hidden"
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        if (confirm('Hapus SEMUA butir soal di paket ini?')) {
-                          await deleteAllButirSoal(selectedPaket.kode_soal);
-                          setButirList([]);
-                        }
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold hover:bg-rose-100"
-                    >
-                      <Trash2 className="w-4 h-4" /> Hapus Semua
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setQuestionModal({ open: true, item: null })}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700"
-                    >
-                      <Plus className="w-4 h-4" /> Tambah Soal
-                    </button>
-                  </div>
+          {/* TAB 3: DATA SISWA */}
+          {activeTab === 'siswa' && (
+            <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden">
+              <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-base sm:text-lg font-black text-blue-950">
+                    Data Peserta Ujian ({filteredSiswa.length})
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Pantau status aktif, catatan pelanggaran, dan buka kunci akun peserta
+                  </p>
                 </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSiswaModal({
+                      no_peserta: '',
+                      nama_lengkap: '',
+                      tingkat: 'XII',
+                      kelas: '',
+                      ruang: 'R-01',
+                      status: 'Aktif',
+                    })
+                  }
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-900 to-indigo-700 hover:from-blue-950 hover:to-indigo-800 text-white text-xs font-bold shadow-md shadow-blue-900/15 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Tambah Siswa</span>
+                </button>
+              </div>
 
-                <div className="space-y-3">
-                  {butirList.map((item, idx) => (
-                    <div
-                      key={item.id ?? idx}
-                      className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 flex items-start justify-between gap-4"
-                    >
-                      <div className="space-y-1 flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="px-2 py-0.5 rounded bg-blue-600 text-white text-xs font-bold">
-                            No. {item.nomor_soal || idx + 1}
-                          </span>
-                          <span className="text-xs font-semibold text-slate-500">
-                            {item.jenis_soal}
-                          </span>
-                          <span className="text-xs font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
-                            Kunci: {item.kunci_jawaban}
-                          </span>
-                        </div>
-                        <div className="text-sm text-slate-800 line-clamp-2">
-                          <MathRenderer html={item.pertanyaan} />
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => setQuestionModal({ open: true, item })}
-                          className="p-2 rounded-lg text-blue-600 hover:bg-blue-50"
-                        >
-                          <Edit3 className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            if (confirm('Hapus butir soal ini?')) {
-                              await deleteButirSoal(item.id!);
-                              handleSelectPaket(selectedPaket);
-                            }
-                          }}
-                          className="p-2 rounded-lg text-rose-500 hover:bg-rose-50"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
+              {/* Cascading Filter Bar */}
+              <div className="px-5 sm:px-6 py-4 bg-slate-50/70 border-b border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+                <div className="relative sm:col-span-2">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    placeholder="Cari NISN, nama, kelas, ruang..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+                  />
+                </div>
+                <select
+                  value={filterTingkat}
+                  onChange={(e) => {
+                    setFilterTingkat(e.target.value);
+                    setFilterKelas('');
+                    setFilterRuang('');
+                  }}
+                  className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                >
+                  <option value="">Semua Jenjang</option>
+                  {tingkatOptions.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
                   ))}
+                </select>
+                <select
+                  value={filterKelas}
+                  onChange={(e) => {
+                    setFilterKelas(e.target.value);
+                    setFilterRuang('');
+                  }}
+                  className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                >
+                  <option value="">Semua Kelas</option>
+                  {kelasOptions.map((k) => (
+                    <option key={k} value={k}>
+                      {k}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={filterRuang}
+                  onChange={(e) => setFilterRuang(e.target.value)}
+                  className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                >
+                  <option value="">Semua Ruang</option>
+                  {ruangOptions.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={filterStatusSiswa}
+                  onChange={(e) => setFilterStatusSiswa(e.target.value)}
+                  className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                >
+                  <option value="">Semua Status</option>
+                  <option value="Aktif">Aktif</option>
+                  <option value="Tidak Aktif">Tidak Aktif (Terkunci)</option>
+                </select>
+              </div>
+
+              {hasActiveFilter && (
+                <div className="px-5 sm:px-6 py-2 bg-blue-50/40 border-b border-slate-100 flex items-center justify-between text-xs">
+                  <span className="text-slate-600">
+                    Menampilkan <strong className="text-blue-950">{filteredSiswa.length}</strong>{' '}
+                    peserta
+                  </span>
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="inline-flex items-center gap-1 font-bold text-blue-700 hover:underline cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" /> Reset Filter
+                  </button>
+                </div>
+              )}
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm border-collapse min-w-[740px]">
+                  <thead>
+                    <tr className="bg-slate-50/90 text-slate-500 text-[11px] font-bold uppercase tracking-wider">
+                      <th className="px-5 py-3.5 border-b border-slate-200/80">NISN</th>
+                      <th className="px-4 py-3.5 border-b border-slate-200/80">Nama Lengkap</th>
+                      <th className="px-4 py-3.5 border-b border-slate-200/80">Kelas / Ruang</th>
+                      <th className="px-4 py-3.5 border-b border-slate-200/80">Status</th>
+                      <th className="px-4 py-3.5 border-b border-slate-200/80">
+                        Catatan Pelanggaran
+                      </th>
+                      <th className="px-5 py-3.5 border-b border-slate-200/80 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredSiswa.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={6}
+                          className="px-5 py-10 text-center text-sm text-slate-400"
+                        >
+                          Tidak ada data siswa yang sesuai filter.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredSiswa.map((s) => (
+                        <tr key={s.id} className="hover:bg-slate-50/80 transition-colors">
+                          <td className="px-5 py-3.5 font-mono text-xs text-slate-600">
+                            {s.no_peserta}
+                          </td>
+                          <td className="px-4 py-3.5 font-bold text-slate-900">
+                            {s.nama_lengkap}
+                          </td>
+                          <td className="px-4 py-3.5 text-slate-700 whitespace-nowrap">
+                            {s.kelas} / {s.ruang}
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <span
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                                s.status === 'Aktif'
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+                                  : 'bg-rose-50 text-rose-700 border-rose-200/80'
+                              }`}
+                            >
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full ${
+                                  s.status === 'Aktif' ? 'bg-emerald-500' : 'bg-rose-500'
+                                }`}
+                              />
+                              {s.status}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3.5 text-xs text-slate-500 max-w-xs truncate">
+                            {s.keterangan_pelanggaran || '-'}
+                          </td>
+                          <td className="px-5 py-3.5">
+                            <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                              {s.status !== 'Aktif' ? (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await toggleSiswaStatus(
+                                      s.id,
+                                      'Aktif',
+                                      s.keterangan_pelanggaran
+                                    );
+                                    refreshAll();
+                                  }}
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-xs font-bold hover:bg-emerald-100 cursor-pointer"
+                                >
+                                  <CheckCircle className="w-3.5 h-3.5" /> Aktifkan
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await toggleSiswaStatus(s.id, 'Tidak Aktif');
+                                    refreshAll();
+                                  }}
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200/80 text-xs font-bold hover:bg-amber-100 cursor-pointer"
+                                >
+                                  <Ban className="w-3.5 h-3.5" /> Kunci
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  if (confirm(`Hapus siswa ${s.nama_lengkap}?`)) {
+                                    await deleteSiswa(s.id);
+                                    refreshAll();
+                                  }
+                                }}
+                                className="p-2 rounded-lg text-rose-500 hover:bg-rose-50 cursor-pointer"
+                                title="Hapus Siswa"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 4: DATA GURU */}
+          {activeTab === 'guru' && (
+            <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden">
+              <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-base sm:text-lg font-black text-blue-950">
+                    Data Guru &amp; Pengajar ({filteredGuru.length})
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Kelola akun guru beserta mata pelajaran yang diampu
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setGuruModal({ username: '', password: '', nama: '', mata_pelajaran: '' })
+                  }
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-900 to-indigo-700 hover:from-blue-950 hover:to-indigo-800 text-white text-xs font-bold shadow-md shadow-blue-900/15 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Tambah Guru</span>
+                </button>
+              </div>
+
+              <div className="px-5 sm:px-6 py-4 bg-slate-50/70 border-b border-slate-100">
+                <div className="relative max-w-sm">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    placeholder="Cari nama guru, username, mapel..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+                  />
                 </div>
               </div>
-            )}
-          </div>
-        )}
 
-        {/* TAB 2: REKAP NILAI */}
-        {activeTab === 'nilai' && (
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-base font-bold text-slate-900">
-                Rekap Nilai Ujian ({filteredNilai.length})
-              </h2>
-              <button
-                type="button"
-                onClick={() => exportRekapNilaiExcel(filteredNilai)}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700"
-              >
-                <FileSpreadsheet className="w-4 h-4" />
-                <span>Export Excel (2 Sheet)</span>
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <input
-                type="text"
-                placeholder="Filter Tingkat (misal: XII)"
-                value={filterTingkat}
-                onChange={(e) => setFilterTingkat(e.target.value)}
-                className="px-3 py-2 rounded-xl border border-slate-300 text-sm"
-              />
-              <input
-                type="text"
-                placeholder="Filter Kelas (misal: XII-1)"
-                value={filterKelas}
-                onChange={(e) => setFilterKelas(e.target.value)}
-                className="px-3 py-2 rounded-xl border border-slate-300 text-sm"
-              />
-              <input
-                type="text"
-                placeholder="Filter Mata Pelajaran"
-                value={filterMapel}
-                onChange={(e) => setFilterMapel(e.target.value)}
-                className="px-3 py-2 rounded-xl border border-slate-300 text-sm"
-              />
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm border-collapse">
-                <thead>
-                  <tr className="bg-slate-50 text-slate-600 text-xs uppercase">
-                    <th className="p-3 border-b">NISN</th>
-                    <th className="p-3 border-b">Nama Lengkap</th>
-                    <th className="p-3 border-b">Kelas</th>
-                    <th className="p-3 border-b">Mapel</th>
-                    <th className="p-3 border-b">Nilai</th>
-                    <th className="p-3 border-b">Waktu Selesai</th>
-                    <th className="p-3 border-b text-right">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filteredNilai.map((n) => (
-                    <tr key={n.id} className="hover:bg-slate-50">
-                      <td className="p-3 font-mono text-xs">{n.no_peserta}</td>
-                      <td className="p-3 font-semibold">{n.nama_lengkap}</td>
-                      <td className="p-3">{n.kelas}</td>
-                      <td className="p-3">{n.mata_pelajaran}</td>
-                      <td className="p-3 font-bold text-blue-700">{n.nilai}</td>
-                      <td className="p-3 text-xs text-slate-500">{n.waktu_selesai}</td>
-                      <td className="p-3 text-right">
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            if (confirm(`Hapus nilai ${n.nama_lengkap}?`)) {
-                              await deleteNilai(n.id);
-                              refreshAll();
-                            }
-                          }}
-                          className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </td>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm border-collapse min-w-[580px]">
+                  <thead>
+                    <tr className="bg-slate-50/90 text-slate-500 text-[11px] font-bold uppercase tracking-wider">
+                      <th className="px-5 py-3.5 border-b border-slate-200/80">Username</th>
+                      <th className="px-4 py-3.5 border-b border-slate-200/80">Nama Guru</th>
+                      <th className="px-4 py-3.5 border-b border-slate-200/80">Mata Pelajaran</th>
+                      <th className="px-5 py-3.5 border-b border-slate-200/80 text-right">Aksi</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 3: DATA SISWA */}
-        {activeTab === 'siswa' && (
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-base font-bold text-slate-900">
-                Data Peserta Ujian ({filteredSiswa.length})
-              </h2>
-              <button
-                type="button"
-                onClick={() =>
-                  setSiswaModal({
-                    no_peserta: '',
-                    nama_lengkap: '',
-                    tingkat: 'XII',
-                    kelas: '',
-                    ruang: 'R-01',
-                    status: 'Aktif',
-                  })
-                }
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700"
-              >
-                <Plus className="w-4 h-4" /> Tambah Siswa
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <input
-                type="text"
-                placeholder="Filter Tingkat"
-                value={filterTingkat}
-                onChange={(e) => setFilterTingkat(e.target.value)}
-                className="px-3 py-2 rounded-xl border border-slate-300 text-sm"
-              />
-              <input
-                type="text"
-                placeholder="Filter Kelas"
-                value={filterKelas}
-                onChange={(e) => setFilterKelas(e.target.value)}
-                className="px-3 py-2 rounded-xl border border-slate-300 text-sm"
-              />
-              <select
-                value={filterStatusSiswa}
-                onChange={(e) => setFilterStatusSiswa(e.target.value)}
-                className="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
-              >
-                <option value="">Semua Status</option>
-                <option value="Aktif">Aktif</option>
-                <option value="Tidak Aktif">Tidak Aktif (Terkunci)</option>
-              </select>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm border-collapse">
-                <thead>
-                  <tr className="bg-slate-50 text-slate-600 text-xs uppercase">
-                    <th className="p-3 border-b">NISN</th>
-                    <th className="p-3 border-b">Nama</th>
-                    <th className="p-3 border-b">Kelas / Ruang</th>
-                    <th className="p-3 border-b">Status</th>
-                    <th className="p-3 border-b">Catatan Pelanggaran</th>
-                    <th className="p-3 border-b text-right">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filteredSiswa.map((s) => (
-                    <tr key={s.id} className="hover:bg-slate-50">
-                      <td className="p-3 font-mono text-xs">{s.no_peserta}</td>
-                      <td className="p-3 font-semibold">{s.nama_lengkap}</td>
-                      <td className="p-3">
-                        {s.kelas} / {s.ruang}
-                      </td>
-                      <td className="p-3">
-                        <span
-                          className={`px-2.5 py-1 rounded-full text-xs font-bold ${
-                            s.status === 'Aktif'
-                              ? 'bg-emerald-50 text-emerald-700'
-                              : 'bg-rose-50 text-rose-700'
-                          }`}
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredGuru.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={4}
+                          className="px-5 py-10 text-center text-sm text-slate-400"
                         >
-                          {s.status}
-                        </span>
-                      </td>
-                      <td className="p-3 text-xs text-slate-500 max-w-xs truncate">
-                        {s.keterangan_pelanggaran || '-'}
-                      </td>
-                      <td className="p-3 text-right space-x-1">
-                        {s.status !== 'Aktif' ? (
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              await toggleSiswaStatus(
-                                s.id,
-                                'Aktif',
-                                s.keterangan_pelanggaran
-                              );
-                              refreshAll();
-                            }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-bold hover:bg-emerald-100"
-                          >
-                            <CheckCircle className="w-3.5 h-3.5" /> Aktifkan
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              await toggleSiswaStatus(s.id, 'Tidak Aktif');
-                              refreshAll();
-                            }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 text-xs font-bold hover:bg-amber-100"
-                          >
-                            <Ban className="w-3.5 h-3.5" /> Kunci
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            if (confirm(`Hapus siswa ${s.nama_lengkap}?`)) {
-                              await deleteSiswa(s.id);
-                              refreshAll();
-                            }
-                          }}
-                          className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 4: DATA GURU */}
-        {activeTab === 'guru' && (
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-slate-900">Data Guru & Pengajar</h2>
-              <button
-                type="button"
-                onClick={() =>
-                  setGuruModal({ username: '', password: '', nama: '', mata_pelajaran: '' })
-                }
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700"
-              >
-                <Plus className="w-4 h-4" /> Tambah Guru
-              </button>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm border-collapse">
-                <thead>
-                  <tr className="bg-slate-50 text-slate-600 text-xs uppercase">
-                    <th className="p-3 border-b">Username</th>
-                    <th className="p-3 border-b">Nama Guru</th>
-                    <th className="p-3 border-b">Mata Pelajaran</th>
-                    <th className="p-3 border-b text-right">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {guruList.map((g) => (
-                    <tr key={g.id} className="hover:bg-slate-50">
-                      <td className="p-3 font-mono text-xs">{g.username}</td>
-                      <td className="p-3 font-semibold">{g.nama}</td>
-                      <td className="p-3">{g.mata_pelajaran}</td>
-                      <td className="p-3 text-right space-x-1">
-                        <button
-                          type="button"
-                          onClick={() => setGuruModal(g)}
-                          className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"
-                        >
-                          <Edit3 className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            if (confirm(`Hapus guru ${g.nama}?`)) {
-                              await deleteGuru(g.id!);
-                              refreshAll();
-                            }
-                          }}
-                          className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 5: PENGATURAN */}
-        {activeTab === 'pengaturan' && (
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs max-w-xl">
-            <h2 className="text-base font-bold text-slate-900 mb-4">Pengaturan Sekolah</h2>
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                await saveAppSettings(settings);
-                alert('Pengaturan berhasil disimpan!');
-              }}
-              className="space-y-4"
-            >
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  URL Logo Sekolah
-                </label>
-                <input
-                  type="text"
-                  value={settings.logoUrl}
-                  onChange={(e) => setSettings({ ...settings, logoUrl: e.target.value })}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
-                />
+                          Tidak ada data guru ditemukan.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredGuru.map((g) => (
+                        <tr key={g.id} className="hover:bg-slate-50/80 transition-colors">
+                          <td className="px-5 py-3.5 font-mono text-xs text-slate-600">
+                            {g.username}
+                          </td>
+                          <td className="px-4 py-3.5 font-bold text-slate-900">{g.nama}</td>
+                          <td className="px-4 py-3.5 text-slate-700">{g.mata_pelajaran}</td>
+                          <td className="px-5 py-3.5">
+                            <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => setGuruModal(g)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-blue-50 hover:text-blue-800 hover:border-blue-200 text-xs font-semibold cursor-pointer"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                                <span>Edit</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  if (confirm(`Hapus guru ${g.nama}?`)) {
+                                    await deleteGuru(g.id!);
+                                    refreshAll();
+                                  }
+                                }}
+                                className="p-2 rounded-lg text-rose-500 hover:bg-rose-50 cursor-pointer"
+                                title="Hapus Guru"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Judul Aplikasi
-                </label>
-                <input
-                  type="text"
-                  value={settings.title}
-                  onChange={(e) => setSettings({ ...settings, title: e.target.value })}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
-                />
+            </div>
+          )}
+
+          {/* TAB 5: PENGATURAN */}
+          {activeTab === 'pengaturan' && (
+            <div className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-sm max-w-2xl">
+              <div className="mb-6">
+                <h2 className="text-base sm:text-lg font-black text-blue-950">
+                  Pengaturan Identitas Sekolah
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Perubahan akan langsung tampil pada landing page dan ruang ujian peserta
+                </p>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Subjudul / Nama Sekolah
-                </label>
-                <input
-                  type="text"
-                  value={settings.subtitle}
-                  onChange={(e) => setSettings({ ...settings, subtitle: e.target.value })}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
-                />
-              </div>
-              <button
-                type="submit"
-                className="px-5 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-bold hover:bg-blue-700"
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  await saveAppSettings(settings);
+                  alert('Pengaturan berhasil disimpan!');
+                }}
+                className="space-y-4"
               >
-                Simpan Pengaturan
-              </button>
-            </form>
-          </div>
-        )}
-      </main>
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                    URL Logo Sekolah
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.logoUrl}
+                    onChange={(e) => setSettings({ ...settings, logoUrl: e.target.value })}
+                    className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-600/10 focus:border-blue-600 transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                    Judul Aplikasi
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.title}
+                    onChange={(e) => setSettings({ ...settings, title: e.target.value })}
+                    className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-600/10 focus:border-blue-600 transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                    Subjudul / Nama Sekolah
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.subtitle}
+                    onChange={(e) => setSettings({ ...settings, subtitle: e.target.value })}
+                    className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-600/10 focus:border-blue-600 transition-all"
+                  />
+                </div>
+                <div className="pt-2">
+                  <button
+                    type="submit"
+                    className="px-6 py-3 rounded-xl bg-gradient-to-r from-blue-900 to-indigo-700 hover:from-blue-950 hover:to-indigo-800 text-white text-sm font-bold shadow-md shadow-blue-900/15 transition-all cursor-pointer"
+                  >
+                    Simpan Pengaturan
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+        </main>
+      </div>
 
       {/* Modals */}
       {questionModal.open && selectedPaket && (
@@ -789,8 +1487,86 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
         />
       )}
 
+      {/* Preview Butir Soal Modal */}
+      {previewSoal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+          onClick={() => setPreviewSoal(null)}
+        >
+          <div
+            className="bg-white rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="h-1.5 w-full bg-gradient-to-r from-blue-950 via-blue-700 to-indigo-600" />
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="px-2.5 py-1 rounded-lg bg-blue-950 text-white text-xs font-bold">
+                  Soal No. {previewSoal.nomor_soal}
+                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold">
+                  {previewSoal.jenis_soal}
+                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-xs font-mono font-bold">
+                  Kunci: {previewSoal.kunci_jawaban}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewSoal(null)}
+                className="p-2 rounded-xl text-slate-400 hover:bg-slate-100 cursor-pointer"
+                aria-label="Tutup preview"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-6 overflow-y-auto space-y-4">
+              {previewSoal.gambar_url && (
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 flex justify-center">
+                  <img
+                    src={normalizeDriveImageUrl(previewSoal.gambar_url)}
+                    alt="Gambar Soal"
+                    className="max-h-64 object-contain rounded-xl"
+                  />
+                </div>
+              )}
+              <div className="text-slate-800 leading-relaxed rich-content">
+                <MathRenderer html={previewSoal.pertanyaan} />
+              </div>
+              {(previewSoal.jenis_soal === 'PG' || previewSoal.jenis_soal === 'PGK_MCMA') && (
+                <div className="space-y-2 pt-2">
+                  {[
+                    { k: 'A', v: previewSoal.opsi_a },
+                    { k: 'B', v: previewSoal.opsi_b },
+                    { k: 'C', v: previewSoal.opsi_c },
+                    { k: 'D', v: previewSoal.opsi_d },
+                    { k: 'E', v: previewSoal.opsi_e },
+                  ]
+                    .filter((o) => o.v)
+                    .map((o) => (
+                      <div
+                        key={o.k}
+                        className="flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/70 text-sm"
+                      >
+                        <span className="w-7 h-7 rounded-lg bg-white border border-slate-200 flex items-center justify-center font-bold text-xs shrink-0">
+                          {o.k}
+                        </span>
+                        <div className="pt-0.5 text-slate-800">
+                          <MathRenderer html={o.v || ''} />
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {paketModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+          onClick={() => setPaketModal(null)}
+        >
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -798,80 +1574,96 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
               setPaketModal(null);
               refreshAll();
             }}
-            className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200"
           >
-            <h3 className="text-lg font-bold">
-              {paketModal.id ? 'Edit Paket Soal' : 'Tambah Paket Soal'}
-            </h3>
-            <input
-              type="text"
-              required
-              placeholder="Kode Soal (misal: MTK-XII-1)"
-              value={paketModal.kode_soal || ''}
-              onChange={(e) => setPaketModal({ ...paketModal, kode_soal: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl border text-sm"
-            />
-            <input
-              type="text"
-              required
-              placeholder="Tingkat (misal: XII)"
-              value={paketModal.tingkat || ''}
-              onChange={(e) => setPaketModal({ ...paketModal, tingkat: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl border text-sm"
-            />
-            <input
-              type="text"
-              required
-              placeholder="Mata Pelajaran"
-              value={paketModal.mata_pelajaran || ''}
-              onChange={(e) =>
-                setPaketModal({ ...paketModal, mata_pelajaran: e.target.value })
-              }
-              className="w-full px-3 py-2 rounded-xl border text-sm"
-            />
-            <div className="grid grid-cols-2 gap-3">
+            <div className="h-1.5 w-full bg-gradient-to-r from-blue-950 via-blue-700 to-indigo-600" />
+            <div className="p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-black text-blue-950">
+                  {paketModal.id ? 'Edit Paket Soal' : 'Tambah Paket Soal'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setPaketModal(null)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
               <input
                 type="text"
                 required
-                placeholder="Token"
-                value={paketModal.token || ''}
-                onChange={(e) =>
-                  setPaketModal({ ...paketModal, token: e.target.value.toUpperCase() })
-                }
-                className="w-full px-3 py-2 rounded-xl border text-sm font-mono uppercase"
+                placeholder="Kode Soal (misal: MTK-XII-1)"
+                value={paketModal.kode_soal || ''}
+                onChange={(e) => setPaketModal({ ...paketModal, kode_soal: e.target.value })}
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
               />
               <input
-                type="number"
+                type="text"
                 required
-                placeholder="Waktu (Menit)"
-                value={paketModal.waktu_menit || 60}
-                onChange={(e) =>
-                  setPaketModal({ ...paketModal, waktu_menit: Number(e.target.value) })
-                }
-                className="w-full px-3 py-2 rounded-xl border text-sm"
+                placeholder="Tingkat (misal: XII)"
+                value={paketModal.tingkat || ''}
+                onChange={(e) => setPaketModal({ ...paketModal, tingkat: e.target.value })}
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
               />
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setPaketModal(null)}
-                className="px-4 py-2 rounded-xl bg-slate-100 text-sm font-semibold"
-              >
-                Batal
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-bold"
-              >
-                Simpan
-              </button>
+              <input
+                type="text"
+                required
+                placeholder="Mata Pelajaran"
+                value={paketModal.mata_pelajaran || ''}
+                onChange={(e) =>
+                  setPaketModal({ ...paketModal, mata_pelajaran: e.target.value })
+                }
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+              />
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  required
+                  placeholder="Token"
+                  value={paketModal.token || ''}
+                  onChange={(e) =>
+                    setPaketModal({ ...paketModal, token: e.target.value.toUpperCase() })
+                  }
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm font-mono font-bold uppercase focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+                />
+                <input
+                  type="number"
+                  required
+                  placeholder="Waktu (Menit)"
+                  value={paketModal.waktu_menit || 60}
+                  onChange={(e) =>
+                    setPaketModal({ ...paketModal, waktu_menit: Number(e.target.value) })
+                  }
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setPaketModal(null)}
+                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-900 to-indigo-700 text-white text-sm font-bold shadow-sm cursor-pointer"
+                >
+                  Simpan
+                </button>
+              </div>
             </div>
           </form>
         </div>
       )}
 
       {siswaModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+          onClick={() => setSiswaModal(null)}
+        >
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -879,74 +1671,90 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
               setSiswaModal(null);
               refreshAll();
             }}
-            className="bg-white rounded-2xl max-w-md w-full p-6 space-y-3 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200"
           >
-            <h3 className="text-lg font-bold">Data Siswa</h3>
-            <input
-              type="text"
-              required
-              placeholder="NISN / No. Peserta"
-              value={siswaModal.no_peserta || ''}
-              onChange={(e) => setSiswaModal({ ...siswaModal, no_peserta: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl border text-sm"
-            />
-            <input
-              type="text"
-              required
-              placeholder="Nama Lengkap"
-              value={siswaModal.nama_lengkap || ''}
-              onChange={(e) =>
-                setSiswaModal({ ...siswaModal, nama_lengkap: e.target.value })
-              }
-              className="w-full px-3 py-2 rounded-xl border text-sm"
-            />
-            <div className="grid grid-cols-3 gap-2">
+            <div className="h-1.5 w-full bg-gradient-to-r from-blue-950 via-blue-700 to-indigo-600" />
+            <div className="p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-black text-blue-950">Data Siswa</h3>
+                <button
+                  type="button"
+                  onClick={() => setSiswaModal(null)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
               <input
                 type="text"
                 required
-                placeholder="Tingkat"
-                value={siswaModal.tingkat || ''}
-                onChange={(e) => setSiswaModal({ ...siswaModal, tingkat: e.target.value })}
-                className="px-3 py-2 rounded-xl border text-sm"
+                placeholder="NISN / No. Peserta"
+                value={siswaModal.no_peserta || ''}
+                onChange={(e) => setSiswaModal({ ...siswaModal, no_peserta: e.target.value })}
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
               />
               <input
                 type="text"
                 required
-                placeholder="Kelas"
-                value={siswaModal.kelas || ''}
-                onChange={(e) => setSiswaModal({ ...siswaModal, kelas: e.target.value })}
-                className="px-3 py-2 rounded-xl border text-sm"
+                placeholder="Nama Lengkap"
+                value={siswaModal.nama_lengkap || ''}
+                onChange={(e) =>
+                  setSiswaModal({ ...siswaModal, nama_lengkap: e.target.value })
+                }
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
               />
-              <input
-                type="text"
-                required
-                placeholder="Ruang"
-                value={siswaModal.ruang || ''}
-                onChange={(e) => setSiswaModal({ ...siswaModal, ruang: e.target.value })}
-                className="px-3 py-2 rounded-xl border text-sm"
-              />
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setSiswaModal(null)}
-                className="px-4 py-2 rounded-xl bg-slate-100 text-sm font-semibold"
-              >
-                Batal
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-bold"
-              >
-                Simpan
-              </button>
+              <div className="grid grid-cols-3 gap-2.5">
+                <input
+                  type="text"
+                  required
+                  placeholder="Tingkat"
+                  value={siswaModal.tingkat || ''}
+                  onChange={(e) => setSiswaModal({ ...siswaModal, tingkat: e.target.value })}
+                  className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+                />
+                <input
+                  type="text"
+                  required
+                  placeholder="Kelas"
+                  value={siswaModal.kelas || ''}
+                  onChange={(e) => setSiswaModal({ ...siswaModal, kelas: e.target.value })}
+                  className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+                />
+                <input
+                  type="text"
+                  required
+                  placeholder="Ruang"
+                  value={siswaModal.ruang || ''}
+                  onChange={(e) => setSiswaModal({ ...siswaModal, ruang: e.target.value })}
+                  className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setSiswaModal(null)}
+                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-900 to-indigo-700 text-white text-sm font-bold shadow-sm cursor-pointer"
+                >
+                  Simpan
+                </button>
+              </div>
             </div>
           </form>
         </div>
       )}
 
       {guruModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+          onClick={() => setGuruModal(null)}
+        >
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -954,57 +1762,70 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
               setGuruModal(null);
               refreshAll();
             }}
-            className="bg-white rounded-2xl max-w-md w-full p-6 space-y-3 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200"
           >
-            <h3 className="text-lg font-bold">Data Guru</h3>
-            <input
-              type="text"
-              required
-              placeholder="Username"
-              value={guruModal.username || ''}
-              onChange={(e) => setGuruModal({ ...guruModal, username: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl border text-sm"
-            />
-            <input
-              type="text"
-              required
-              placeholder="Password"
-              value={guruModal.password || ''}
-              onChange={(e) => setGuruModal({ ...guruModal, password: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl border text-sm"
-            />
-            <input
-              type="text"
-              required
-              placeholder="Nama Lengkap"
-              value={guruModal.nama || ''}
-              onChange={(e) => setGuruModal({ ...guruModal, nama: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl border text-sm"
-            />
-            <input
-              type="text"
-              required
-              placeholder="Mata Pelajaran (pisahkan koma jika >1)"
-              value={guruModal.mata_pelajaran || ''}
-              onChange={(e) =>
-                setGuruModal({ ...guruModal, mata_pelajaran: e.target.value })
-              }
-              className="w-full px-3 py-2 rounded-xl border text-sm"
-            />
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setGuruModal(null)}
-                className="px-4 py-2 rounded-xl bg-slate-100 text-sm font-semibold"
-              >
-                Batal
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-bold"
-              >
-                Simpan
-              </button>
+            <div className="h-1.5 w-full bg-gradient-to-r from-blue-950 via-blue-700 to-indigo-600" />
+            <div className="p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-black text-blue-950">Data Guru</h3>
+                <button
+                  type="button"
+                  onClick={() => setGuruModal(null)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <input
+                type="text"
+                required
+                placeholder="Username"
+                value={guruModal.username || ''}
+                onChange={(e) => setGuruModal({ ...guruModal, username: e.target.value })}
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+              />
+              <input
+                type="text"
+                required
+                placeholder="Password"
+                value={guruModal.password || ''}
+                onChange={(e) => setGuruModal({ ...guruModal, password: e.target.value })}
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+              />
+              <input
+                type="text"
+                required
+                placeholder="Nama Lengkap"
+                value={guruModal.nama || ''}
+                onChange={(e) => setGuruModal({ ...guruModal, nama: e.target.value })}
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+              />
+              <input
+                type="text"
+                required
+                placeholder="Mata Pelajaran (pisahkan koma jika >1)"
+                value={guruModal.mata_pelajaran || ''}
+                onChange={(e) =>
+                  setGuruModal({ ...guruModal, mata_pelajaran: e.target.value })
+                }
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+              />
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setGuruModal(null)}
+                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-900 to-indigo-700 text-white text-sm font-bold shadow-sm cursor-pointer"
+                >
+                  Simpan
+                </button>
+              </div>
             </div>
           </form>
         </div>
