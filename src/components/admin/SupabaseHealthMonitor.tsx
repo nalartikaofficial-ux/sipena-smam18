@@ -6,7 +6,10 @@ import {
   AlertCircle,
   CheckCircle2,
   Clock,
+  Cpu,
   Database,
+  ExternalLink,
+  HardDrive,
   RefreshCw,
 } from 'lucide-react';
 
@@ -18,6 +21,44 @@ interface HealthCheckResult {
   httpStatus: number | null;
   lastChecked: string | null;
   errorMessage: string | null;
+}
+
+const SUPABASE_OBSERVABILITY_URL =
+  'https://supabase.com/dashboard/project/ljkbzxczfwtbvhkjziwq/observability';
+const SUPABASE_USAGE_URL =
+  'https://supabase.com/dashboard/project/ljkbzxczfwtbvhkjziwq/settings/usage';
+
+function getLoadStatus(latencyMs: number | null): {
+  label: string;
+  badgeClass: string;
+  dotClass: string;
+} {
+  if (latencyMs === null) {
+    return {
+      label: 'Belum Terukur',
+      badgeClass: 'bg-slate-100 text-slate-600 border-slate-200',
+      dotClass: 'bg-slate-400',
+    };
+  }
+  if (latencyMs < 250) {
+    return {
+      label: 'Normal / Ringan',
+      badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+      dotClass: 'bg-emerald-500',
+    };
+  }
+  if (latencyMs <= 700) {
+    return {
+      label: 'Sedang / Mulai Ramai',
+      badgeClass: 'bg-amber-50 text-amber-800 border-amber-200/90',
+      dotClass: 'bg-amber-500',
+    };
+  }
+  return {
+    label: 'Padat / Perlu Cek CPU di Dashboard Supabase',
+    badgeClass: 'bg-rose-50 text-rose-700 border-rose-200/80',
+    dotClass: 'bg-rose-500',
+  };
 }
 
 function formatWibTime(date: Date): string {
@@ -115,6 +156,7 @@ export function SupabaseHealthMonitor() {
   const isChecking = result.status === 'checking';
   const isHealthy = result.status === 'healthy';
   const isError = result.status === 'error';
+  const loadStatus = getLoadStatus(isHealthy ? result.latencyMs : null);
 
   return (
     <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden">
@@ -224,6 +266,51 @@ export function SupabaseHealthMonitor() {
               {result.lastChecked || 'Belum ada pengecekan'}
             </p>
           </div>
+        </div>
+
+        {/* Status Beban Koneksi berdasarkan Latensi */}
+        <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Cpu className="w-4 h-4 text-blue-800 shrink-0" />
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Status Beban Koneksi
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                &lt; 250 ms Normal • 250–700 ms Sedang • &gt; 700 ms Padat
+              </p>
+            </div>
+          </div>
+          <span
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border self-start sm:self-auto ${loadStatus.badgeClass}`}
+          >
+            <span className={`w-2 h-2 rounded-full shrink-0 ${loadStatus.dotClass}`} />
+            <span>{loadStatus.label}</span>
+          </span>
+        </div>
+
+        {/* Pintasan Langsung Dashboard Supabase */}
+        <div className="pt-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          <a
+            href={SUPABASE_OBSERVABILITY_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-blue-200/90 bg-blue-50/70 hover:bg-blue-100/80 text-blue-900 text-xs font-bold transition-colors"
+          >
+            <Cpu className="w-4 h-4 shrink-0" />
+            <span>Monitor CPU &amp; RAM</span>
+            <ExternalLink className="w-3.5 h-3.5 opacity-70 shrink-0" />
+          </a>
+          <a
+            href={SUPABASE_USAGE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-indigo-200/90 bg-indigo-50/70 hover:bg-indigo-100/80 text-indigo-900 text-xs font-bold transition-colors"
+          >
+            <HardDrive className="w-4 h-4 shrink-0" />
+            <span>Cek Kuota Penyimpanan</span>
+            <ExternalLink className="w-3.5 h-3.5 opacity-70 shrink-0" />
+          </a>
         </div>
 
         {isError && result.errorMessage && (
