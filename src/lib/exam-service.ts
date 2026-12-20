@@ -15,13 +15,15 @@ export async function getAppSettings(): Promise<AppSettings> {
   const { data, error } = await supabase.from('pengaturan').select('*');
   if (error) throw error;
   const result: AppSettings = {
-    logoUrl: '',
+    logoUrl: '/sipena-logo.jpeg',
     title: 'Sistem Penilaian Akademik ( SIPENA )',
     subtitle: 'SMA Muhammadiyah 18 Jakarta',
     exitToken: DEFAULT_EXIT_TOKEN,
   };
   (data || []).forEach((row: { key: string; value: string }) => {
-    if (row.key === 'logoUrl') result.logoUrl = normalizeDriveImageUrl(row.value);
+    if (row.key === 'logoUrl' && row.value && row.value.trim()) {
+      result.logoUrl = normalizeDriveImageUrl(row.value);
+    }
     if (row.key === 'title' && row.value) result.title = row.value;
     if (row.key === 'subtitle' && row.value) result.subtitle = row.value;
     if (row.key === 'exitToken' && row.value && row.value.trim()) {

@@ -308,13 +308,11 @@ export function ExamRoom({
         <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
           {/* Left: Soal Number, Type Badge & Subject/Identity */}
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            {settings.logoUrl && (
-              <img
-                src={settings.logoUrl}
-                alt="Logo"
-                className="hidden sm:block w-9 h-9 rounded-xl object-contain bg-slate-50 border border-slate-200/80 p-1 shrink-0"
-              />
-            )}
+            <img
+              src="/sipena-logo.jpeg"
+              alt="Logo SIPENA"
+              className="hidden sm:block w-9 h-9 rounded-full object-contain bg-white border border-slate-200/80 shadow-xs shrink-0"
+            />
 
             <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
               <span className="inline-flex items-center px-2.5 sm:px-3 py-1 rounded-lg bg-blue-950 text-white text-xs sm:text-sm font-extrabold tracking-tight whitespace-nowrap shrink-0">

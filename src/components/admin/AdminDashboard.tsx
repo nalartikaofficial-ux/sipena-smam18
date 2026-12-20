@@ -75,7 +75,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
   const [nilaiList, setNilaiList] = useState<NilaiRow[]>([]);
   const [guruList, setGuruList] = useState<Guru[]>([]);
   const [settings, setSettings] = useState<AppSettings>({
-    logoUrl: '',
+    logoUrl: '/sipena-logo.jpeg',
     title: 'Sistem Penilaian Akademik ( SIPENA )',
     subtitle: 'SMA Muhammadiyah 18 Jakarta',
   });
@@ -375,17 +375,11 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
       {/* Brand */}
       <div className="px-5 py-5 border-b border-slate-100 flex items-center justify-between gap-2">
         <div className="flex items-center gap-3 min-w-0">
-          {settings.logoUrl ? (
-            <img
-              src={settings.logoUrl}
-              alt="Logo"
-              className="w-10 h-10 rounded-xl object-contain bg-slate-50 border border-slate-200/80 p-1 shrink-0"
-            />
-          ) : (
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-950 to-indigo-700 text-white flex items-center justify-center font-black text-sm shadow-sm shrink-0">
-              18
-            </div>
-          )}
+          <img
+            src="/sipena-logo.jpeg"
+            alt="Logo SIPENA"
+            className="w-10 h-10 rounded-full object-contain bg-white border border-slate-200/80 shadow-xs shrink-0"
+          />
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <span className="text-sm font-black text-blue-950 tracking-tight leading-none">

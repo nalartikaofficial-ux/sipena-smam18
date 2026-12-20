@@ -82,7 +82,7 @@ export default function HomePage() {
   const [dragOverItem, setDragOverItem] = useState<string | null>(null);
   const [matches, setMatches] = useState<Record<string, string>>({});
   const [settings, setSettings] = useState<AppSettings>({
-    logoUrl: '',
+    logoUrl: '/sipena-logo.jpeg',
     title: 'Sistem Penilaian Akademik ( SIPENA )',
     subtitle: 'SMA Muhammadiyah 18 Jakarta',
   });
@@ -347,17 +347,11 @@ export default function HomePage() {
             onClick={() => setView('landing')}
             className="flex items-center gap-2.5 sm:gap-3 text-left group min-w-0 flex-1 cursor-pointer"
           >
-            {settings.logoUrl ? (
-              <img
-                src={settings.logoUrl}
-                alt="Logo SMA Muhammadiyah 18 Jakarta"
-                className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl object-contain bg-slate-50 border border-slate-200/80 p-1 shrink-0"
-              />
-            ) : (
-              <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-blue-800 to-blue-600 text-white flex items-center justify-center font-black text-sm sm:text-base tracking-tight shadow-sm shrink-0">
-                18
-              </div>
-            )}
+            <img
+              src="/sipena-logo.jpeg"
+              alt="Logo SIPENA SMA Muhammadiyah 18 Jakarta"
+              className="w-9 h-9 sm:w-11 sm:h-11 rounded-full object-contain bg-white border border-slate-200/80 shadow-xs shrink-0"
+            />
 
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
