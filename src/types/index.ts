@@ -6,6 +6,7 @@ export interface AppSettings {
   logoUrl: string;
   title: string;
   subtitle: string;
+  exitToken?: string;
 }
 
 export interface Siswa {

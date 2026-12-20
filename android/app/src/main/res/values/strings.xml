@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">SIPENA SMAM 18</string>
+    <string name="title_activity_main">SIPENA SMAM 18</string>
+    <string name="package_name">id.sch.smam18.sipena</string>
+    <string name="custom_url_scheme">id.sch.smam18.sipena</string>
+</resources>

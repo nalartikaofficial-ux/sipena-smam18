@@ -9,6 +9,8 @@ import type {
   StudentSession,
 } from '@/types';
 
+export const DEFAULT_EXIT_TOKEN = 'SMAM18EXIT';
+
 export async function getAppSettings(): Promise<AppSettings> {
   const { data, error } = await supabase.from('pengaturan').select('*');
   if (error) throw error;
@@ -16,13 +18,33 @@ export async function getAppSettings(): Promise<AppSettings> {
     logoUrl: '',
     title: 'Sistem Penilaian Akademik ( SIPENA )',
     subtitle: 'SMA Muhammadiyah 18 Jakarta',
+    exitToken: DEFAULT_EXIT_TOKEN,
   };
   (data || []).forEach((row: { key: string; value: string }) => {
     if (row.key === 'logoUrl') result.logoUrl = normalizeDriveImageUrl(row.value);
     if (row.key === 'title' && row.value) result.title = row.value;
     if (row.key === 'subtitle' && row.value) result.subtitle = row.value;
+    if (row.key === 'exitToken' && row.value && row.value.trim()) {
+      result.exitToken = row.value.trim();
+    }
   });
   return result;
+}
+
+export async function getExitToken(): Promise<string> {
+  try {
+    const { data, error } = await supabase
+      .from('pengaturan')
+      .select('value')
+      .eq('key', 'exitToken')
+      .limit(1);
+    if (error || !data || !data[0]?.value?.trim()) {
+      return DEFAULT_EXIT_TOKEN;
+    }
+    return String(data[0].value).trim();
+  } catch {
+    return DEFAULT_EXIT_TOKEN;
+  }
 }
 
 export async function getLevels(): Promise<string[]> {

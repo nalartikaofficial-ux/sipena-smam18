@@ -5,7 +5,9 @@ const config: CapacitorConfig = {
   appName: 'SIPENA SMAM 18',
   webDir: 'out',
   server: {
+    url: 'https://sipena-smam18.vercel.app',
     androidScheme: 'https',
+    cleartext: false,
   },
   android: {
     allowMixedContent: false,

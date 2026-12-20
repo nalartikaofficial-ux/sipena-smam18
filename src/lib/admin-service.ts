@@ -262,6 +262,9 @@ export async function saveAppSettings(settings: AppSettings): Promise<void> {
     { key: 'title', value: settings.title },
     { key: 'subtitle', value: settings.subtitle },
   ];
+  if (settings.exitToken !== undefined && settings.exitToken.trim() !== '') {
+    entries.push({ key: 'exitToken', value: settings.exitToken.trim() });
+  }
   for (const entry of entries) {
     await supabase.from('pengaturan').upsert(entry, { onConflict: 'key' });
   }

@@ -1463,6 +1463,23 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                     className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-600/10 focus:border-blue-600 transition-all"
                   />
                 </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                    Token Keluar Exambro (Pengawas)
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.exitToken ?? ''}
+                    onChange={(e) =>
+                      setSettings({ ...settings, exitToken: e.target.value.toUpperCase() })
+                    }
+                    placeholder="Contoh: SMAM18EXIT"
+                    className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/60 text-sm font-mono uppercase tracking-wider focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-600/10 focus:border-blue-600 transition-all"
+                  />
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    Digunakan pengawas untuk menutup aplikasi Exambro Android dan mereset alarm pelanggaran. Default: <code className="font-mono font-bold text-slate-700">SMAM18EXIT</code>
+                  </p>
+                </div>
                 <div className="pt-2">
                   <button
                     type="submit"
