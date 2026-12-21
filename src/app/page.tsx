@@ -150,11 +150,11 @@ export default function HomePage() {
 
     const fadeTimer = setTimeout(() => {
       setSplashFading(true);
-    }, 1200);
+    }, 2200);
 
     const hideTimer = setTimeout(() => {
       setShowSplash(false);
-    }, 1500);
+    }, 2700);
 
     return () => {
       clearTimeout(fadeTimer);
@@ -384,7 +384,7 @@ export default function HomePage() {
   const splashOverlay = (
     <div
       aria-live="polite"
-      className={`fixed inset-0 z-[100] bg-gradient-to-b from-slate-50 via-white to-blue-50/70 flex items-center justify-center p-6 transition-opacity duration-300 ${
+      className={`fixed inset-0 z-[100] bg-gradient-to-b from-slate-50 via-white to-blue-50/70 flex items-center justify-center p-6 transition-opacity duration-500 ${
         splashFading ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >
