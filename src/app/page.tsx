@@ -76,6 +76,8 @@ export default function HomePage() {
   const [view, setView] = useState<ViewState>('landing');
   const [exambroMode, setExambroMode] = useState(false);
   const [modeChecked, setModeChecked] = useState(false);
+  const [showSplash, setShowSplash] = useState(true);
+  const [splashFading, setSplashFading] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
   const [previewSeconds, setPreviewSeconds] = useState<number>(INITIAL_PREVIEW_SECONDS);
   const [activeChip, setActiveChip] = useState<string | null>(null);
@@ -127,6 +129,37 @@ export default function HomePage() {
       setView((prev) => (prev === 'landing' ? 'login' : prev));
     }
     setModeChecked(true);
+
+    let alreadyShown = false;
+    try {
+      alreadyShown = sessionStorage.getItem('sipena_splash_shown') === '1';
+    } catch {
+      // ignore storage errors
+    }
+
+    if (alreadyShown) {
+      setShowSplash(false);
+      return;
+    }
+
+    try {
+      sessionStorage.setItem('sipena_splash_shown', '1');
+    } catch {
+      // ignore storage errors
+    }
+
+    const fadeTimer = setTimeout(() => {
+      setSplashFading(true);
+    }, 1200);
+
+    const hideTimer = setTimeout(() => {
+      setShowSplash(false);
+    }, 1500);
+
+    return () => {
+      clearTimeout(fadeTimer);
+      clearTimeout(hideTimer);
+    };
   }, []);
 
   // Live countdown timer for the interactive preview card
@@ -348,34 +381,42 @@ export default function HomePage() {
     );
   }
 
-  if (!modeChecked) {
-    return (
-      <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-blue-50/70 flex items-center justify-center p-6">
-        <div className="text-center space-y-4">
-          <div className="relative mx-auto w-20 h-20 flex items-center justify-center">
-            <span
-              aria-hidden="true"
-              className="absolute inset-0 rounded-full bg-blue-500/15 animate-pulse"
-            />
-            <img
-              src="/sipena-logo.jpeg"
-              alt="Logo SIPENA SMA Muhammadiyah 18 Jakarta"
-              className="relative w-16 h-16 rounded-full object-contain bg-white border border-slate-200/90 shadow-md animate-pulse"
-            />
-          </div>
-          <div className="space-y-1">
-            <p className="text-sm font-bold text-slate-800 tracking-tight">
-              SIPENA &mdash; SMA Muhammadiyah 18 Jakarta
-            </p>
-            <p className="text-xs text-slate-500">Menyiapkan platform ujian...</p>
-          </div>
+  const splashOverlay = (
+    <div
+      aria-live="polite"
+      className={`fixed inset-0 z-[100] bg-gradient-to-b from-slate-50 via-white to-blue-50/70 flex items-center justify-center p-6 transition-opacity duration-300 ${
+        splashFading ? 'opacity-0 pointer-events-none' : 'opacity-100'
+      }`}
+    >
+      <div className="text-center space-y-4">
+        <div className="relative mx-auto w-20 h-20 flex items-center justify-center">
+          <span
+            aria-hidden="true"
+            className="absolute inset-0 rounded-full bg-blue-500/15 animate-pulse"
+          />
+          <img
+            src="/sipena-logo.jpeg"
+            alt="Logo SIPENA SMA Muhammadiyah 18 Jakarta"
+            className="relative w-16 h-16 rounded-full object-contain bg-white border border-slate-200/90 shadow-md animate-pulse"
+          />
+        </div>
+        <div className="space-y-1">
+          <p className="text-sm font-bold text-slate-800 tracking-tight">
+            SIPENA &mdash; SMA Muhammadiyah 18 Jakarta
+          </p>
+          <p className="text-xs text-slate-500">Menyiapkan platform ujian...</p>
         </div>
       </div>
-    );
+    </div>
+  );
+
+  if (!modeChecked) {
+    return splashOverlay;
   }
 
   return (
     <div className="min-h-screen w-full overflow-x-hidden bg-slate-50 flex flex-col selection:bg-blue-100 selection:text-blue-900">
+      {showSplash && splashOverlay}
       {/* 1. Header / Navbar */}
       <header className="bg-white/95 backdrop-blur-sm border-b border-slate-200/90 sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
