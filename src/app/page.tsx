@@ -46,6 +46,7 @@ import {
   validateToken,
 } from '@/lib/exam-service';
 import { ExamRoom } from '@/components/exam/ExamRoom';
+import { isExambroMode } from '@/lib/exambro';
 
 type ViewState = 'landing' | 'login' | 'confirm' | 'exam' | 'finished';
 
@@ -75,6 +76,8 @@ function formatTimer(totalSeconds: number): string {
 
 export default function HomePage() {
   const [view, setView] = useState<ViewState>('landing');
+  const [exambroMode, setExambroMode] = useState(false);
+  const [modeChecked, setModeChecked] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
   const [previewSeconds, setPreviewSeconds] = useState<number>(INITIAL_PREVIEW_SECONDS);
   const [activeChip, setActiveChip] = useState<string | null>(null);
@@ -117,6 +120,16 @@ export default function HomePage() {
   const [notice, setNotice] = useState<{ title: string; message: string; danger?: boolean } | null>(
     null
   );
+
+  // Detect Exambro mode (Android APK / Safe Exam Browser) and skip landing page
+  useEffect(() => {
+    const inExambro = isExambroMode();
+    setExambroMode(inExambro);
+    if (inExambro) {
+      setView((prev) => (prev === 'landing' ? 'login' : prev));
+    }
+    setModeChecked(true);
+  }, []);
 
   // Live countdown timer for the interactive preview card
   useEffect(() => {
@@ -337,6 +350,17 @@ export default function HomePage() {
     );
   }
 
+  if (!modeChecked) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+        <div className="text-center space-y-2">
+          <div className="w-8 h-8 mx-auto rounded-full border-2 border-blue-700 border-t-transparent animate-spin" />
+          <p className="text-xs font-semibold text-slate-500">Memuat SIPENA...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen w-full overflow-x-hidden bg-slate-50 flex flex-col selection:bg-blue-100 selection:text-blue-900">
       {/* 1. Header / Navbar */}
@@ -345,8 +369,12 @@ export default function HomePage() {
           {/* Kiri: Logo + Judul + Badges */}
           <button
             type="button"
-            onClick={() => setView('landing')}
-            className="flex items-center gap-2.5 sm:gap-3 text-left group min-w-0 flex-1 cursor-pointer"
+            onClick={() => {
+              if (!exambroMode) setView('landing');
+            }}
+            className={`flex items-center gap-2.5 sm:gap-3 text-left group min-w-0 flex-1 ${
+              exambroMode ? 'cursor-default' : 'cursor-pointer'
+            }`}
           >
             <img
               src="/sipena-logo.jpeg"
@@ -375,17 +403,19 @@ export default function HomePage() {
             </div>
           </button>
 
-          {/* Kanan: Tombol tunggal Portal Pengawas & Guru */}
-          <div className="flex items-center shrink-0">
-            <Link
-              href="/admin"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 bg-white hover:bg-slate-50 hover:text-blue-800 border border-slate-300/90 transition-colors whitespace-nowrap"
-            >
-              <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-500 shrink-0" />
-              <span className="hidden sm:inline">Portal Pengawas &amp; Guru</span>
-              <span className="sm:hidden">Pengawas &amp; Guru</span>
-            </Link>
-          </div>
+          {/* Kanan: Tombol Portal Pengawas & Guru (hanya tampil di website biasa) */}
+          {!exambroMode && (
+            <div className="flex items-center shrink-0">
+              <Link
+                href="/admin"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 bg-white hover:bg-slate-50 hover:text-blue-800 border border-slate-300/90 transition-colors whitespace-nowrap"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-500 shrink-0" />
+                <span className="hidden sm:inline">Portal Pengawas &amp; Guru</span>
+                <span className="sm:hidden">Pengawas &amp; Guru</span>
+              </Link>
+            </div>
+          )}
         </div>
       </header>
 
@@ -829,16 +859,23 @@ export default function HomePage() {
               <div className="h-1.5 w-full bg-gradient-to-r from-blue-950 via-blue-700 to-indigo-600" />
 
               <div className="p-6 sm:p-8">
-                {/* Top Corner Back Button */}
+                {/* Top Corner Back Button (hanya di website biasa) */}
                 <div className="flex items-center justify-between mb-6">
-                  <button
-                    type="button"
-                    onClick={() => setView('landing')}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-slate-600 hover:text-blue-900 bg-slate-50 hover:bg-blue-50 border border-slate-200/80 transition-colors cursor-pointer"
-                  >
-                    <ArrowLeft className="w-3.5 h-3.5" />
-                    <span>Kembali ke Beranda</span>
-                  </button>
+                  {!exambroMode ? (
+                    <button
+                      type="button"
+                      onClick={() => setView('landing')}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-slate-600 hover:text-blue-900 bg-slate-50 hover:bg-blue-50 border border-slate-200/80 transition-colors cursor-pointer"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      <span>Kembali ke Beranda</span>
+                    </button>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[10px] font-bold uppercase tracking-wider">
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      Mode Exambro
+                    </span>
+                  )}
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 text-[10px] font-bold uppercase tracking-wider">
                     <span className="w-1.5 h-1.5 rounded-full bg-indigo-600" />
                     Peserta
@@ -1162,7 +1199,7 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={() => {
-                    setView('landing');
+                    setView(exambroMode ? 'login' : 'landing');
                     setStudent(null);
                     setExamData(null);
                     setFinishResult(null);
@@ -1170,7 +1207,7 @@ export default function HomePage() {
                   }}
                   className="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm cursor-pointer"
                 >
-                  Kembali ke Beranda
+                  {exambroMode ? 'Kembali ke Login Peserta' : 'Kembali ke Beranda'}
                 </button>
               </div>
             </div>

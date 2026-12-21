@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { DEFAULT_EXIT_TOKEN, getExitToken } from '@/lib/exam-service';
+import { isExambroMode } from '@/lib/exambro';
 
 interface ExambroNativeInterface {
   isNative?: () => boolean;
@@ -58,6 +59,7 @@ function getNativeBridge(): ExambroNativeInterface | null {
 export function ExambroToolbar() {
   const pathname = usePathname();
   const [mounted, setMounted] = useState(false);
+  const [exambroMode, setExambroMode] = useState(false);
   const [isNative, setIsNative] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -177,6 +179,14 @@ export function ExambroToolbar() {
 
   useEffect(() => {
     setMounted(true);
+    const inExambro = isExambroMode();
+    setExambroMode(inExambro);
+
+    // Di website biasa: sembunyikan toolbar, jangan pasang listener visibilitychange / alarm
+    if (!inExambro) {
+      return;
+    }
+
     const native = getNativeBridge();
     setIsNative(Boolean(native));
     setIsOnline(typeof navigator !== 'undefined' ? navigator.onLine : true);
@@ -337,8 +347,8 @@ export function ExambroToolbar() {
     }
   };
 
-  // Hide toolbar on desktop web /admin to keep admin panel clean; always show inside Exambro APK
-  if (!mounted) return null;
+  // Di website biasa (browser normal): jangan render toolbar & jangan aktifkan alarm
+  if (!mounted || !exambroMode) return null;
   if (!isNative && pathname?.startsWith('/admin')) return null;
 
   return (

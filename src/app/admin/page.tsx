@@ -1,18 +1,34 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { ArrowLeft, Lock, ShieldCheck } from 'lucide-react';
 import type { StaffSession } from '@/types';
 import { authenticateStaff } from '@/lib/admin-service';
+import { isExambroMode } from '@/lib/exambro';
 import { AdminDashboard } from '@/components/admin/AdminDashboard';
 
 export default function AdminPage() {
+  const router = useRouter();
+  const [blockedInExambro, setBlockedInExambro] = useState(true);
   const [staff, setStaff] = useState<StaffSession | null>(null);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (isExambroMode()) {
+      router.replace('/');
+      return;
+    }
+    setBlockedInExambro(false);
+  }, [router]);
+
+  if (blockedInExambro) {
+    return null;
+  }
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
