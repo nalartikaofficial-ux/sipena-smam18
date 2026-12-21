@@ -19,7 +19,6 @@ import {
   Laptop,
   Lock,
   LogOut,
-  MonitorCheck,
   PlayCircle,
   RotateCcw,
   ShieldAlert,
@@ -27,7 +26,6 @@ import {
   Smartphone,
   Tablet,
   UserCheck,
-  Wifi,
   X,
 } from 'lucide-react';
 import type {
@@ -352,10 +350,25 @@ export default function HomePage() {
 
   if (!modeChecked) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <div className="text-center space-y-2">
-          <div className="w-8 h-8 mx-auto rounded-full border-2 border-blue-700 border-t-transparent animate-spin" />
-          <p className="text-xs font-semibold text-slate-500">Memuat SIPENA...</p>
+      <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-blue-50/70 flex items-center justify-center p-6">
+        <div className="text-center space-y-4">
+          <div className="relative mx-auto w-20 h-20 flex items-center justify-center">
+            <span
+              aria-hidden="true"
+              className="absolute inset-0 rounded-full bg-blue-500/15 animate-pulse"
+            />
+            <img
+              src="/sipena-logo.jpeg"
+              alt="Logo SIPENA SMA Muhammadiyah 18 Jakarta"
+              className="relative w-16 h-16 rounded-full object-contain bg-white border border-slate-200/90 shadow-md animate-pulse"
+            />
+          </div>
+          <div className="space-y-1">
+            <p className="text-sm font-bold text-slate-800 tracking-tight">
+              SIPENA &mdash; SMA Muhammadiyah 18 Jakarta
+            </p>
+            <p className="text-xs text-slate-500">Menyiapkan platform ujian...</p>
+          </div>
         </div>
       </div>
     );
@@ -364,42 +377,31 @@ export default function HomePage() {
   return (
     <div className="min-h-screen w-full overflow-x-hidden bg-slate-50 flex flex-col selection:bg-blue-100 selection:text-blue-900">
       {/* 1. Header / Navbar */}
-      <header className="bg-white border-b border-slate-200/90 sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-[72px] flex items-center justify-between gap-2 sm:gap-4">
-          {/* Kiri: Logo + Judul + Badges */}
+      <header className="bg-white/95 backdrop-blur-sm border-b border-slate-200/90 sticky top-0 z-30">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+          {/* Kiri: Logo + Nama SIPENA + Subjudul */}
           <button
             type="button"
             onClick={() => {
               if (!exambroMode) setView('landing');
             }}
-            className={`flex items-center gap-2.5 sm:gap-3 text-left group min-w-0 flex-1 ${
+            className={`flex items-center gap-3 text-left group min-w-0 ${
               exambroMode ? 'cursor-default' : 'cursor-pointer'
             }`}
           >
             <img
               src="/sipena-logo.jpeg"
               alt="Logo SIPENA SMA Muhammadiyah 18 Jakarta"
-              className="w-9 h-9 sm:w-11 sm:h-11 rounded-full object-contain bg-white border border-slate-200/80 shadow-xs shrink-0"
+              className="w-10 h-10 rounded-full object-contain bg-white border border-slate-200/80 shadow-xs shrink-0"
             />
 
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                <span className="text-sm sm:text-lg font-extrabold text-slate-900 tracking-tight leading-none group-hover:text-blue-800 transition-colors">
-                  SIPENA
-                </span>
-                <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/80 text-[9px] sm:text-[10px] font-bold tracking-wider uppercase leading-none whitespace-nowrap">
-                  <span className="w-1.5 h-1.5 rounded-full bg-blue-600" />
-                  CBT ENGINE
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 mt-1 min-w-0">
-                <span className="text-[11px] sm:text-xs font-medium text-slate-500 truncate">
-                  {settings.subtitle || 'SMA Muhammadiyah 18 Jakarta'}
-                </span>
-                <span className="hidden md:inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 text-[9px] font-bold tracking-wider uppercase leading-none shrink-0">
-                  OFFICIAL PROPRIETARY
-                </span>
-              </div>
+              <span className="block text-base sm:text-lg font-extrabold text-slate-900 tracking-tight leading-tight group-hover:text-blue-800 transition-colors">
+                SIPENA
+              </span>
+              <span className="block text-[11px] sm:text-xs font-medium text-slate-500 truncate leading-tight mt-0.5">
+                {settings.subtitle || 'SMA Muhammadiyah 18 Jakarta'}
+              </span>
             </div>
           </button>
 
@@ -408,9 +410,9 @@ export default function HomePage() {
             <div className="flex items-center shrink-0">
               <Link
                 href="/admin"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 bg-white hover:bg-slate-50 hover:text-blue-800 border border-slate-300/90 transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 bg-white hover:bg-slate-50 hover:text-blue-800 border border-slate-300/90 shadow-2xs transition-colors whitespace-nowrap"
               >
-                <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-500 shrink-0" />
+                <ShieldCheck className="w-4 h-4 text-slate-500 shrink-0" />
                 <span className="hidden sm:inline">Portal Pengawas &amp; Guru</span>
                 <span className="sm:hidden">Pengawas &amp; Guru</span>
               </Link>
@@ -423,27 +425,28 @@ export default function HomePage() {
       <main className="flex-1 flex flex-col">
         {/* 2. Hero Section (Landing View) */}
         {view === 'landing' && (
-          <section className="relative flex-1 flex items-center overflow-hidden bg-gradient-to-b from-white via-slate-50 to-blue-50/40">
+          <section className="relative overflow-hidden bg-gradient-to-b from-white via-slate-50 to-blue-50/40">
             {/* Subtle background grid */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-[radial-gradient(#cbd5e1_0.8px,transparent_0.8px)] [background-size:24px_24px] opacity-35"
+              className="pointer-events-none absolute inset-0 bg-[radial-gradient(#cbd5e1_0.8px,transparent_0.8px)] [background-size:24px_24px] opacity-30"
             />
 
-            <div className="relative w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            {/* Above-the-fold Hero Wrapper */}
+            <div className="relative w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 min-h-[calc(100vh-64px)] flex items-center">
+              <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
                 {/* Kolom Kiri */}
-                <div className="lg:col-span-6 space-y-6">
-                  <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900 text-white text-[11px] font-bold tracking-wider uppercase shadow-sm">
-                    <span className="w-2 h-2 rounded-full bg-blue-400 animate-pulse" />
+                <div className="lg:col-span-6 space-y-4">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 text-white text-[10px] sm:text-[11px] font-bold tracking-wider uppercase shadow-sm">
+                    <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
                     SISTEM PENILAIAN AKADEMIK CBT ONLINE
                   </div>
 
-                  <div className="space-y-4">
-                    <h1 className="text-4xl sm:text-5xl lg:text-[3.5rem] font-black text-blue-950 tracking-tight leading-[1.08]">
+                  <div className="space-y-3">
+                    <h1 className="text-3xl md:text-4xl lg:text-5xl font-black text-blue-950 tracking-tight leading-[1.08]">
                       SIPENA SMAM 18
                     </h1>
-                    <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl">
+                    <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-xl">
                       Platform pelaksanaan ujian berbasis komputer resmi SMA Muhammadiyah 18 Jakarta
                       yang dirancang{' '}
                       <span className="font-semibold text-slate-800">
@@ -454,13 +457,13 @@ export default function HomePage() {
                   </div>
 
                   {/* 2 Tombol CTA Sejajar */}
-                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <div className="flex flex-wrap items-center gap-2.5 pt-1">
                     <button
                       type="button"
                       onClick={() => setView('login')}
-                      className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm sm:text-base shadow-lg shadow-blue-700/20 transition-all cursor-pointer"
+                      className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm shadow-md shadow-blue-700/20 transition-all cursor-pointer"
                     >
-                      <PlayCircle className="w-5 h-5" />
+                      <PlayCircle className="w-4 h-4" />
                       <span>Mulai Ujian</span>
                       <ArrowRight className="w-4 h-4" />
                     </button>
@@ -468,7 +471,7 @@ export default function HomePage() {
                     <button
                       type="button"
                       onClick={() => setShowGuide(true)}
-                      className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 hover:text-blue-900 border border-slate-300 font-semibold text-sm sm:text-base shadow-xs transition-colors cursor-pointer"
+                      className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white hover:bg-slate-50 text-slate-700 hover:text-blue-900 border border-slate-300 font-semibold text-sm shadow-xs transition-colors cursor-pointer"
                     >
                       <HelpCircle className="w-4 h-4 text-slate-500" />
                       <span>Panduan Peserta</span>
@@ -476,91 +479,91 @@ export default function HomePage() {
                   </div>
 
                   {/* 3 Kartu Metrik Ringkas */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4">
-                    <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-xs hover:border-blue-200 transition-colors">
-                      <div className="flex items-center gap-2 text-blue-700 mb-1.5">
-                        <Cpu className="w-4 h-4 shrink-0" />
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2">
+                    <div className="bg-white rounded-xl border border-slate-200/90 p-3 shadow-xs hover:border-blue-200 transition-colors">
+                      <div className="flex items-center gap-1.5 text-blue-700 mb-1">
+                        <Cpu className="w-3.5 h-3.5 shrink-0" />
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
                           Konkurensi
                         </span>
                       </div>
-                      <p className="text-xl font-black text-slate-900 leading-tight">100+</p>
-                      <p className="text-xs text-slate-500 mt-0.5">Uji simultan stabil</p>
+                      <p className="text-lg font-black text-slate-900 leading-tight">100+</p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">Uji simultan stabil</p>
                     </div>
 
-                    <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-xs hover:border-blue-200 transition-colors">
-                      <div className="flex items-center gap-2 text-emerald-600 mb-1.5">
-                        <Lock className="w-4 h-4 shrink-0" />
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    <div className="bg-white rounded-xl border border-slate-200/90 p-3 shadow-xs hover:border-blue-200 transition-colors">
+                      <div className="flex items-center gap-1.5 text-emerald-600 mb-1">
+                        <Lock className="w-3.5 h-3.5 shrink-0" />
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
                           Keamanan
                         </span>
                       </div>
-                      <p className="text-xl font-black text-slate-900 leading-tight">Anti-Tab</p>
-                      <p className="text-xs text-slate-500 mt-0.5">Kunci otomatis &amp; watermark</p>
+                      <p className="text-lg font-black text-slate-900 leading-tight">Anti-Tab</p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">Kunci otomatis &amp; watermark</p>
                     </div>
 
-                    <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-xs hover:border-blue-200 transition-colors">
-                      <div className="flex items-center gap-2 text-indigo-600 mb-1.5">
-                        <Database className="w-4 h-4 shrink-0" />
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    <div className="bg-white rounded-xl border border-slate-200/90 p-3 shadow-xs hover:border-blue-200 transition-colors">
+                      <div className="flex items-center gap-1.5 text-indigo-600 mb-1">
+                        <Database className="w-3.5 h-3.5 shrink-0" />
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
                           Sync
                         </span>
                       </div>
-                      <p className="text-xl font-black text-slate-900 leading-tight">Local-First</p>
-                      <p className="text-xs text-slate-500 mt-0.5">Hemat kuota database</p>
+                      <p className="text-lg font-black text-slate-900 leading-tight">Local-First</p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">Hemat kuota database</p>
                     </div>
                   </div>
                 </div>
 
-                {/* Kolom Kanan: Interactive Preview Card ala Jendela Browser */}
+                {/* Kolom Kanan: Interactive Preview Card (Compact) */}
                 <div className="lg:col-span-6">
-                  <div className="rounded-2xl bg-white border border-slate-200/90 shadow-2xl shadow-slate-300/50 overflow-hidden">
+                  <div className="rounded-2xl bg-white border border-slate-200/90 shadow-xl shadow-slate-300/40 overflow-hidden">
                     {/* Window Chrome */}
-                    <div className="flex items-center gap-3 px-4 py-3 bg-slate-100/90 border-b border-slate-200">
+                    <div className="flex items-center gap-2.5 px-3.5 py-2 bg-slate-100/90 border-b border-slate-200">
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <span className="w-3 h-3 rounded-full bg-rose-400" />
-                        <span className="w-3 h-3 rounded-full bg-amber-400" />
-                        <span className="w-3 h-3 rounded-full bg-emerald-400" />
+                        <span className="w-2.5 h-2.5 rounded-full bg-rose-400" />
+                        <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
+                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
                       </div>
-                      <div className="flex-1 bg-white border border-slate-200 rounded-md px-3 py-1 text-[11px] font-mono text-slate-500 truncate flex items-center gap-1.5">
-                        <Lock className="w-3 h-3 text-emerald-600 shrink-0" />
+                      <div className="flex-1 bg-white border border-slate-200 rounded-md px-2.5 py-0.5 text-[10px] font-mono text-slate-500 truncate flex items-center gap-1.5">
+                        <Lock className="w-2.5 h-2.5 text-emerald-600 shrink-0" />
                         <span className="truncate">sipena.smam18.sch.id/ruang-ujian</span>
                       </div>
-                      <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold uppercase tracking-wider">
+                      <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-bold uppercase tracking-wider">
                         Live Preview
                       </span>
                     </div>
 
                     {/* Preview Body */}
-                    <div className="p-4 sm:p-6 space-y-4 sm:space-y-5">
+                    <div className="p-3.5 sm:p-4 space-y-3">
                       {/* Header Soal & Timer */}
-                      <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
-                        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-                          <span className="inline-flex items-center px-2 sm:px-2.5 py-1 rounded-lg bg-blue-900 text-white text-[10px] sm:text-[11px] font-bold tracking-wider uppercase whitespace-nowrap">
+                      <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-900 text-white text-[10px] font-bold tracking-wider uppercase whitespace-nowrap">
                             SOAL NO. 15
                           </span>
-                          <span className="inline-flex items-center px-2 py-1 rounded-lg bg-slate-100 text-slate-600 text-[10px] sm:text-[11px] font-semibold whitespace-nowrap">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-semibold whitespace-nowrap">
                             Menjodohkan
                           </span>
                         </div>
 
-                        <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-lg bg-amber-50 border border-amber-200/80 text-amber-800 font-mono text-xs sm:text-sm font-bold tabular-nums shrink-0">
-                          <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                        <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-amber-50 border border-amber-200/80 text-amber-800 font-mono text-xs font-bold tabular-nums shrink-0">
+                          <Clock className="w-3 h-3 text-amber-600 shrink-0" />
                           <span>{formatTimer(previewSeconds)}</span>
                         </div>
                       </div>
 
                       {/* Instruksi Soal */}
-                      <p className="text-xs sm:text-sm text-slate-700 leading-relaxed font-medium">
+                      <p className="text-xs text-slate-700 leading-snug font-medium">
                         Pasangkan besaran fisika berikut dengan satuan SI yang tepat:
                       </p>
 
                       {/* Daftar Chip Jawaban Kanan */}
-                      <div className="space-y-1.5">
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      <div className="space-y-1">
+                        <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
                           Tarik (drag) atau ketuk satuan SI, lalu letakkan di kotak pasangan
                         </p>
-                        <div className="flex flex-wrap gap-2">
+                        <div className="flex flex-wrap gap-1.5">
                           {MATCHING_CHIPS.map((chip) => {
                             const isActive = activeChip === chip;
                             const isDragging = draggedChip === chip;
@@ -573,7 +576,7 @@ export default function HomePage() {
                                 onDragStart={(e) => handleChipDragStart(e, chip)}
                                 onDragEnd={handleChipDragEnd}
                                 onClick={() => setActiveChip(isActive ? null : chip)}
-                                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-bold transition-all select-none cursor-grab active:cursor-grabbing ${isDragging
+                                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-bold transition-all select-none cursor-grab active:cursor-grabbing ${isDragging
                                   ? 'opacity-50 scale-95 bg-blue-100 border-blue-400 text-blue-800'
                                   : isActive
                                     ? 'bg-blue-700 border-blue-700 text-white shadow-sm ring-2 ring-blue-200'
@@ -583,7 +586,7 @@ export default function HomePage() {
                                   }`}
                               >
                                 <GripVertical
-                                  className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-blue-200' : 'text-slate-400'
+                                  className={`w-3 h-3 shrink-0 ${isActive ? 'text-blue-200' : 'text-slate-400'
                                     }`}
                                 />
                                 <span>{chip}</span>
@@ -594,7 +597,7 @@ export default function HomePage() {
                       </div>
 
                       {/* Premis Kiri & Kotak Pasangan */}
-                      <div className="space-y-2.5">
+                      <div className="space-y-1.5">
                         {MATCHING_ITEMS.map((item) => {
                           const assigned = matches[item.id];
                           const isCorrect = assigned === item.correct;
@@ -603,7 +606,7 @@ export default function HomePage() {
                           return (
                             <div
                               key={item.id}
-                              className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border transition-all ${isDragOver
+                              className={`flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 px-3 py-1.5 rounded-lg border transition-all ${isDragOver
                                 ? 'bg-blue-50/70 border-blue-300'
                                 : isCorrect
                                   ? 'bg-emerald-50/90 border-emerald-300'
@@ -612,7 +615,7 @@ export default function HomePage() {
                                     : 'bg-slate-50/80 border-slate-200'
                                 }`}
                             >
-                              <span className="text-xs sm:text-sm font-semibold text-slate-800">
+                              <span className="text-xs font-semibold text-slate-800">
                                 {item.label}
                               </span>
 
@@ -622,7 +625,7 @@ export default function HomePage() {
                                 onDragOver={(e) => handleSlotDragOver(e, item.id)}
                                 onDragLeave={() => handleSlotDragLeave(item.id)}
                                 onDrop={(e) => handleSlotDrop(e, item.id)}
-                                className={`w-full sm:w-48 min-h-[38px] px-3 py-1.5 rounded-lg border text-xs font-bold flex items-center justify-between gap-2 transition-all cursor-pointer ${isDragOver
+                                className={`w-full sm:w-44 min-h-[32px] px-2.5 py-1 rounded-md border text-[11px] font-bold flex items-center justify-between gap-1.5 transition-all cursor-pointer ${isDragOver
                                   ? 'bg-blue-50 border-2 border-dashed border-blue-500 text-blue-700'
                                   : isCorrect
                                     ? 'bg-emerald-100/80 border-emerald-400 text-emerald-900'
@@ -634,13 +637,13 @@ export default function HomePage() {
                                 {assigned ? (
                                   <span className="truncate">{assigned}</span>
                                 ) : (
-                                  <span className="inline-flex items-center gap-1.5 font-medium truncate">
+                                  <span className="inline-flex items-center gap-1 font-medium truncate">
                                     <ArrowRight className="w-3 h-3 shrink-0 opacity-70" />
                                     <span>Tarik jawaban ke sini</span>
                                   </span>
                                 )}
                                 {isCorrect && (
-                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                                  <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
                                 )}
                               </button>
                             </div>
@@ -649,7 +652,7 @@ export default function HomePage() {
                       </div>
 
                       {/* Feedback Ringkas & Reset Preview */}
-                      <div className="flex items-center justify-between gap-2 pt-1 min-h-[28px] text-xs">
+                      <div className="flex items-center justify-between gap-2 pt-0.5 min-h-[24px] text-[11px]">
                         <span
                           className={`font-semibold ${correctCount === MATCHING_ITEMS.length
                             ? 'text-emerald-700'
@@ -665,13 +668,13 @@ export default function HomePage() {
                           <button
                             type="button"
                             onClick={handleResetPreview}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:text-blue-700 hover:bg-blue-50 border border-slate-200 transition-colors shrink-0 cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold text-slate-600 hover:text-blue-700 hover:bg-blue-50 border border-slate-200 transition-colors shrink-0 cursor-pointer"
                           >
-                            <RotateCcw className="w-3 h-3" />
+                            <RotateCcw className="w-2.5 h-2.5" />
                             <span>Reset Preview</span>
                           </button>
                         ) : (
-                          <span className="text-[11px] text-slate-400 hidden sm:inline">
+                          <span className="text-[10px] text-slate-400 hidden sm:inline">
                             Klik pasangan untuk melepas
                           </span>
                         )}
@@ -679,8 +682,8 @@ export default function HomePage() {
                     </div>
 
                     {/* Status Bar Bawah Kartu */}
-                    <div className="px-4 sm:px-6 py-2.5 bg-slate-900 text-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
-                      <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
+                    <div className="px-3.5 py-2 bg-slate-900 text-slate-200 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono">
+                      <div className="flex items-center gap-3 flex-wrap">
                         <span className="inline-flex items-center gap-1.5">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                           <span>Kiosk: Aktif</span>
@@ -694,14 +697,16 @@ export default function HomePage() {
                           <span>Sync: Siap</span>
                         </span>
                       </div>
-                      <span className="text-slate-400 hidden sm:inline">SIPENA ENGINE</span>
+                      <span className="text-slate-400 hidden sm:inline">SIPENA</span>
                     </div>
                   </div>
                 </div>
               </div>
+            </div>
 
-              {/* Panel: Akses Ujian Sesuai Perangkat (Exambro APK & Safe Exam Browser) */}
-              <div className="mt-12 lg:mt-14 pt-8 border-t border-slate-200/80">
+            {/* Panel: Akses Ujian Sesuai Perangkat (Di bawah lipatan / below-the-fold) */}
+            <div className="relative bg-slate-50/90 border-t border-slate-200/80">
+              <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-5">
                   <div>
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-blue-800 border border-blue-200/80 text-[11px] font-bold uppercase tracking-wider mb-2">
@@ -1215,28 +1220,25 @@ export default function HomePage() {
         )}
       </main>
 
-      {/* 3. Footer Status Bar */}
-      <footer className="bg-white border-t border-slate-200 py-3">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2 text-slate-600 text-center sm:text-left">
-            <span className="relative flex h-2.5 w-2.5 shrink-0">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
-            </span>
-            <span>
-              <strong className="font-semibold text-slate-800">Kompatibilitas Sistem:</strong>{' '}
-              Dioptimalkan untuk Laptop, Chromebook, Tablet &amp; Smartphone
-            </span>
+      {/* 3. Footer Resmi Sekolah */}
+      <footer className="bg-white border-t border-slate-200/90 py-5">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center sm:items-end justify-between gap-3 text-center sm:text-left">
+          <div className="space-y-0.5">
+            <p className="text-sm font-bold text-slate-900">
+              SIPENA &mdash; SMA Muhammadiyah 18 Jakarta
+            </p>
+            <p className="text-xs text-slate-500">
+              Jl. Panjang No. 19, Kebayoran Lama, Jakarta
+            </p>
           </div>
 
-          <div className="flex items-center gap-2 font-mono text-[11px] text-slate-400 tracking-wide">
-            <MonitorCheck className="w-3.5 h-3.5 text-slate-400 hidden sm:inline" />
-            <span>SYS_STATUS: ONLINE</span>
-            <span>&bull;</span>
-            <span className="inline-flex items-center gap-1">
-              <Wifi className="w-3 h-3 text-emerald-500" />
-              SUPABASE_SYNC: READY
-            </span>
+          <div className="space-y-0.5 sm:text-right">
+            <p className="text-xs font-medium text-slate-600">
+              &copy; 2026 SMA Muhammadiyah 18 Jakarta. All rights reserved.
+            </p>
+            <p className="text-[11px] text-slate-400">
+              Kompatibel untuk Android, iOS, Windows &amp; Mac
+            </p>
           </div>
         </div>
       </footer>
