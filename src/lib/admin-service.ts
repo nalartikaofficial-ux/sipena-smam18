@@ -234,7 +234,7 @@ export async function loadGuru(): Promise<Guru[]> {
   const { data, error } = await supabase
     .from('guru')
     .select('*')
-    .order('nama', { ascending: true });
+    .order('nama_guru', { ascending: true });
   if (error) throw error;
   return (data || []) as Guru[];
 }

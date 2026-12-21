@@ -65,6 +65,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
     staff.role === 'proktor' ? 'siswa' : 'soal'
   );
   const [loading, setLoading] = useState(false);
+  const [loadErrors, setLoadErrors] = useState<string[]>([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Data states
@@ -100,19 +101,41 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
 
   const refreshAll = useCallback(async () => {
     setLoading(true);
+    setLoadErrors([]);
     try {
-      const [pkgs, siswas, nilais, gurus, st] = await Promise.all([
+      const results = await Promise.allSettled([
         loadPaketSoal(),
         loadSiswa(),
         loadNilai(),
         loadGuru(),
         getAppSettings(),
       ]);
-      setPaketList(pkgs);
-      setSiswaList(siswas);
-      setNilaiList(nilais);
-      setGuruList(gurus);
-      setSettings(st);
+
+      const errors: string[] = [];
+      const labels = ['paket_soal', 'siswa', 'nilai', 'guru', 'pengaturan'];
+
+      results.forEach((res, idx) => {
+        if (res.status === 'rejected') {
+          const msg =
+            res.reason instanceof Error
+              ? res.reason.message
+              : typeof res.reason === 'object' && res.reason && 'message' in res.reason
+              ? String((res.reason as { message?: unknown }).message)
+              : String(res.reason);
+          console.error(`[AdminDashboard] Gagal memuat tabel ${labels[idx]}:`, res.reason);
+          errors.push(`${labels[idx]}: ${msg}`);
+        }
+      });
+
+      if (results[0].status === 'fulfilled') setPaketList(results[0].value);
+      if (results[1].status === 'fulfilled') setSiswaList(results[1].value);
+      if (results[2].status === 'fulfilled') setNilaiList(results[2].value);
+      if (results[3].status === 'fulfilled') setGuruList(results[3].value);
+      if (results[4].status === 'fulfilled') setSettings(results[4].value);
+
+      if (errors.length > 0) {
+        setLoadErrors(errors);
+      }
     } finally {
       setLoading(false);
     }
@@ -545,6 +568,17 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
 
         {/* Main Content Area */}
         <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+          {loadErrors.length > 0 && (
+            <div className="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-xs text-rose-800 space-y-1">
+              <p className="font-bold">Gagal memuat sebagian data dari Supabase:</p>
+              <ul className="list-disc list-inside space-y-0.5 text-rose-700">
+                {loadErrors.map((errMsg, idx) => (
+                  <li key={idx}>{errMsg}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {/* Quick Stat Cards */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs">
