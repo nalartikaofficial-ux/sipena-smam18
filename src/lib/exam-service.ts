@@ -469,23 +469,18 @@ export async function submitTkaExam(
   });
 
   const finalScore = Math.round((totalPoints / maxPoints) * 10000) / 100;
-  const wrongCount = Math.max(0, items.length - Math.round(totalPoints));
 
   const { error: insertError } = await supabase.from('nilai').insert([
     {
       no_peserta: cleanNisn,
-      nama_lengkap: st.nama_lengkap,
-      tingkat: st.tingkat || '-',
+      nama_siswa: st.nama_lengkap,
       kelas: st.kelas || '-',
       ruang: st.ruang || '-',
       mata_pelajaran: pkg.mata_pelajaran || cleanKode,
       kode_soal: cleanKode,
-      nilai: finalScore,
-      benar: Math.round(totalPoints),
-      salah: wrongCount,
-      kosong: Math.max(0, items.length - answeredCount),
-      jawaban_siswa: JSON.stringify(studentAnswers),
+      skor: finalScore,
       waktu_selesai: formatWibTimestamp(),
+      detail_jawaban_json: JSON.stringify(studentAnswers),
     },
   ]);
 
