@@ -38,6 +38,7 @@ public class MainActivity extends BridgeActivity {
 
     private AudioManager audioManager;
     private Thread sirenThread;
+    private volatile AudioTrack currentAudioTrack = null;
 
     private volatile boolean authorizedExit = false;
     private volatile boolean alarmActive = false;
@@ -100,6 +101,9 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onResume() {
         super.onResume();
+        if (authorizedExit) {
+            return;
+        }
         applyImmersiveSticky();
 
         if (getBridge() != null && getBridge().getWebView() != null) {
@@ -173,6 +177,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void tryStartLockTask() {
+        if (authorizedExit) return;
         try {
             ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
             if (am != null && am.getLockTaskModeState() == ActivityManager.LOCK_TASK_MODE_NONE) {
@@ -187,6 +192,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void triggerViolation(String reason) {
+        if (authorizedExit) return;
         violationCount += 1;
         lastViolationReason = reason;
         lastViolationTime = new SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(new Date());
@@ -232,7 +238,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     private synchronized void startSirenLoop() {
-        if (alarmRunning.get()) return;
+        if (authorizedExit || alarmRunning.get()) return;
         alarmRunning.set(true);
 
         sirenThread = new Thread(() -> {
@@ -267,12 +273,13 @@ public class MainActivity extends BridgeActivity {
                         .setTransferMode(AudioTrack.MODE_STREAM)
                         .build();
 
+                currentAudioTrack = track;
                 track.play();
 
                 double phase = 0.0;
                 long sampleCounter = 0;
 
-                while (alarmRunning.get()) {
+                while (alarmRunning.get() && !authorizedExit && !Thread.currentThread().isInterrupted()) {
                     ensureMaxVolume();
                     for (int i = 0; i < chunkSamples; i++) {
                         // Alternating emergency siren sweep (850 Hz <-> 1350 Hz)
@@ -285,11 +292,20 @@ public class MainActivity extends BridgeActivity {
                         buffer[i] = (short) (val * Short.MAX_VALUE);
                         sampleCounter++;
                     }
+                    if (!alarmRunning.get() || authorizedExit) break;
                     track.write(buffer, 0, chunkSamples);
                 }
             } catch (Exception ignored) {
             } finally {
                 if (track != null) {
+                    try {
+                        track.pause();
+                    } catch (Exception ignored) {
+                    }
+                    try {
+                        track.flush();
+                    } catch (Exception ignored) {
+                    }
                     try {
                         track.stop();
                     } catch (Exception ignored) {
@@ -298,6 +314,9 @@ public class MainActivity extends BridgeActivity {
                         track.release();
                     } catch (Exception ignored) {
                     }
+                }
+                if (currentAudioTrack == track) {
+                    currentAudioTrack = null;
                 }
                 alarmRunning.set(false);
             }
@@ -308,6 +327,29 @@ public class MainActivity extends BridgeActivity {
 
     private synchronized void stopSirenLoop() {
         alarmRunning.set(false);
+        alarmActive = false;
+
+        AudioTrack track = currentAudioTrack;
+        currentAudioTrack = null;
+        if (track != null) {
+            try {
+                track.pause();
+            } catch (Exception ignored) {
+            }
+            try {
+                track.flush();
+            } catch (Exception ignored) {
+            }
+            try {
+                track.stop();
+            } catch (Exception ignored) {
+            }
+            try {
+                track.release();
+            } catch (Exception ignored) {
+            }
+        }
+
         if (sirenThread != null) {
             try {
                 sirenThread.interrupt();
@@ -345,6 +387,7 @@ public class MainActivity extends BridgeActivity {
 
         @JavascriptInterface
         public void startAlarm(String reason) {
+            if (authorizedExit) return;
             runOnUiThread(() -> triggerViolation(
                     (reason == null || reason.trim().isEmpty())
                             ? "Pelanggaran terdeteksi"
@@ -412,7 +455,15 @@ public class MainActivity extends BridgeActivity {
                     stopLockTask();
                 } catch (Exception ignored) {
                 }
-                finishAffinity();
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                        finishAndRemoveTask();
+                    } else {
+                        finishAffinity();
+                    }
+                } catch (Exception ignored) {
+                    finishAffinity();
+                }
             });
         }
     }

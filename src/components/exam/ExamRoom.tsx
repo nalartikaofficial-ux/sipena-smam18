@@ -65,6 +65,8 @@ export function ExamRoom({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [confirmModalOpen, setConfirmModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [submitStatus, setSubmitStatus] = useState<'idle' | 'submitting' | 'error'>('idle');
+  const [submitErrorMsg, setSubmitErrorMsg] = useState('');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [privacyCurtain, setPrivacyCurtain] = useState(false);
 
@@ -193,18 +195,24 @@ export function ExamRoom({
   }, [onAccountLocked, persistLocal, student.nisn]);
 
   const handleSubmitExam = useCallback(
-    async (isAutoTimeout = false) => {
+    async (_isAutoTimeout = false) => {
       if (submittingRef.current) return;
       submittingRef.current = true;
       setSubmitting(true);
-      setConfirmModalOpen(false);
+      setSubmitStatus('submitting');
+      setSubmitErrorMsg('');
+      setConfirmModalOpen(true);
 
       try {
         const res = await submitTkaExam(student.nisn, kodeSoal, answersRef.current);
+        if (!res.success) {
+          throw new Error('Server tidak mengonfirmasi penyimpanan jawaban.');
+        }
         clearLocalExamSession(student.nisn, student.mataPelajaran);
         if (document.fullscreenElement) {
           document.exitFullscreen().catch(() => {});
         }
+        setConfirmModalOpen(false);
         onExamFinished({
           score: res.score,
           answered: res.answered,
@@ -213,12 +221,13 @@ export function ExamRoom({
       } catch (err) {
         submittingRef.current = false;
         setSubmitting(false);
-        if (!isAutoTimeout) {
-          alert(
-            'Gagal mengirim jawaban ke server. Periksa koneksi internet Anda lalu coba lagi.\n' +
-              (err instanceof Error ? err.message : String(err))
-          );
-        }
+        setSubmitStatus('error');
+        setSubmitErrorMsg(
+          err instanceof Error
+            ? err.message
+            : 'Koneksi terputus atau server belum merespons.'
+        );
+        setConfirmModalOpen(true);
       }
     },
     [kodeSoal, onExamFinished, student.mataPelajaran, student.nisn]
@@ -742,21 +751,45 @@ export function ExamRoom({
       {confirmModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
-            <div className="flex items-center gap-3 text-amber-600 mb-3">
+            <div
+              className={`flex items-center gap-3 mb-3 ${
+                submitStatus === 'error' ? 'text-rose-600' : 'text-amber-600'
+              }`}
+            >
               <AlertTriangle className="w-7 h-7 shrink-0" />
-              <h3 className="text-lg font-bold text-slate-900">Konfirmasi Selesai Ujian</h3>
+              <h3 className="text-lg font-bold text-slate-900">
+                {submitStatus === 'error'
+                  ? 'Gagal Mengirim Jawaban!'
+                  : 'Konfirmasi Selesai Ujian'}
+              </h3>
             </div>
             <p className="text-sm text-slate-600 mb-4">
               Anda telah menjawab <strong>{answeredCount}</strong> dari{' '}
               <strong>{questions.length}</strong> soal. Setelah dikumpulkan, Anda tidak dapat
               mengubah jawaban lagi.
             </p>
+            {submitStatus === 'error' && (
+              <div className="mb-4 rounded-xl bg-rose-50 border border-rose-200 p-3.5 text-xs text-rose-800 space-y-1">
+                <p className="font-bold">
+                  Data ujian BELUM masuk ke server. Aplikasi tetap terkunci demi keamanan jawaban Anda.
+                </p>
+                {submitErrorMsg && <p className="text-rose-700">{submitErrorMsg}</p>}
+                <p>
+                  Periksa koneksi internet Anda lalu tekan <strong>Coba Kirim Ulang</strong>, atau
+                  hubungi pengawas ruang.
+                </p>
+              </div>
+            )}
             <div className="flex items-center justify-end gap-3">
               <button
                 type="button"
                 disabled={submitting}
-                onClick={() => setConfirmModalOpen(false)}
-                className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200"
+                onClick={() => {
+                  setSubmitStatus('idle');
+                  setSubmitErrorMsg('');
+                  setConfirmModalOpen(false);
+                }}
+                className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 cursor-pointer disabled:opacity-50"
               >
                 Periksa Lagi
               </button>
@@ -764,10 +797,20 @@ export function ExamRoom({
                 type="button"
                 disabled={submitting}
                 onClick={() => handleSubmitExam(false)}
-                className="px-5 py-2 rounded-xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 flex items-center gap-2 disabled:opacity-60"
+                className={`px-5 py-2 rounded-xl text-sm font-bold text-white flex items-center gap-2 disabled:opacity-60 cursor-pointer ${
+                  submitStatus === 'error'
+                    ? 'bg-rose-600 hover:bg-rose-700'
+                    : 'bg-emerald-600 hover:bg-emerald-700'
+                }`}
               >
                 <Lock className="w-4 h-4" />
-                <span>{submitting ? 'Mengirim...' : 'Ya, Kumpulkan'}</span>
+                <span>
+                  {submitting
+                    ? 'Mengirim...'
+                    : submitStatus === 'error'
+                    ? 'Coba Kirim Ulang'
+                    : 'Ya, Kumpulkan'}
+                </span>
               </button>
             </div>
           </div>

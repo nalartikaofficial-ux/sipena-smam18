@@ -86,6 +86,7 @@ export function ExambroToolbar() {
   }>({ ctx: null, osc: null, interval: null });
 
   const cachedTokenRef = useRef<string>(DEFAULT_EXIT_TOKEN);
+  const isExitingRef = useRef(false);
 
   const stopWebSiren = useCallback(() => {
     const state = webAudioRef.current;
@@ -152,6 +153,27 @@ export function ExambroToolbar() {
       // ignore
     }
   }, []);
+
+  const performAuthorizedExit = useCallback(() => {
+    isExitingRef.current = true;
+    stopWebSiren();
+    const cleared: ViolationState = { active: false, count: 0, time: '', reason: '' };
+    setViolation(cleared);
+    saveViolationState(cleared);
+    setExitModalOpen(false);
+    setExitTokenInput('');
+    setExitError('');
+
+    const native = getNativeBridge();
+    if (native?.exitApp) {
+      native.exitApp();
+    } else {
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+      window.close();
+    }
+  }, [saveViolationState, stopWebSiren]);
 
   useEffect(() => {
     setMounted(true);
@@ -230,6 +252,7 @@ export function ExambroToolbar() {
 
     // Reinforce native alarm on web visibilitychange when running inside Exambro APK
     const handleVisibilityChange = () => {
+      if (isExitingRef.current) return;
       if (document.hidden) {
         const bridge = getNativeBridge();
         if (bridge?.startAlarm) {
@@ -238,15 +261,21 @@ export function ExambroToolbar() {
       }
     };
 
+    const handleAuthorizedExitEvent = () => {
+      performAuthorizedExit();
+    };
+
     document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('sipena-authorized-exit', handleAuthorizedExitEvent);
 
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('sipena-authorized-exit', handleAuthorizedExitEvent);
       stopWebSiren();
     };
-  }, [refreshExitTokenCache, saveViolationState, stopWebSiren]);
+  }, [performAuthorizedExit, refreshExitTokenCache, saveViolationState, stopWebSiren]);
 
   const handleRefresh = () => {
     setRefreshing(true);
@@ -276,22 +305,7 @@ export function ExambroToolbar() {
         return;
       }
 
-      stopWebSiren();
-      const cleared: ViolationState = { active: false, count: 0, time: '', reason: '' };
-      setViolation(cleared);
-      saveViolationState(cleared);
-      setExitModalOpen(false);
-      setExitTokenInput('');
-
-      const native = getNativeBridge();
-      if (native?.exitApp) {
-        native.exitApp();
-      } else {
-        if (document.fullscreenElement) {
-          document.exitFullscreen().catch(() => {});
-        }
-        window.close();
-      }
+      performAuthorizedExit();
     } finally {
       setValidatingExit(false);
     }

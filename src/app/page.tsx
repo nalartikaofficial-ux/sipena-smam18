@@ -111,6 +111,7 @@ export default function HomePage() {
     score: number;
     answered: number;
     total: number;
+    submitStatus: 'success' | 'error';
   } | null>(null);
 
   const [notice, setNotice] = useState<{ title: string; message: string; danger?: boolean } | null>(
@@ -319,7 +320,7 @@ export default function HomePage() {
         initialIndex={examData.snapshot?.currentIndex || 0}
         initialDurationSeconds={examData.durationSeconds}
         onExamFinished={(res) => {
-          setFinishResult(res);
+          setFinishResult({ ...res, submitStatus: 'success' });
           setView('finished');
         }}
         onAccountLocked={(reason) => {
@@ -1145,19 +1146,33 @@ export default function HomePage() {
                   <span className="font-bold text-blue-700 text-base">{finishResult.score}</span>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setView('landing');
-                  setStudent(null);
-                  setExamData(null);
-                  setFinishResult(null);
-                  setToken('');
-                }}
-                className="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm cursor-pointer"
-              >
-                Kembali ke Beranda
-              </button>
+              <div className="space-y-2.5">
+                {finishResult.submitStatus === 'success' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      window.dispatchEvent(new Event('sipena-authorized-exit'));
+                    }}
+                    className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 cursor-pointer"
+                  >
+                    <LogOut className="w-4 h-4" />
+                    <span>Selesai &amp; Keluar Aplikasi</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setView('landing');
+                    setStudent(null);
+                    setExamData(null);
+                    setFinishResult(null);
+                    setToken('');
+                  }}
+                  className="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm cursor-pointer"
+                >
+                  Kembali ke Beranda
+                </button>
+              </div>
             </div>
           </div>
         )}

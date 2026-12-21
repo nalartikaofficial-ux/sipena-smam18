@@ -471,7 +471,7 @@ export async function submitTkaExam(
   const finalScore = Math.round((totalPoints / maxPoints) * 10000) / 100;
   const wrongCount = Math.max(0, items.length - Math.round(totalPoints));
 
-  await supabase.from('nilai').insert([
+  const { error: insertError } = await supabase.from('nilai').insert([
     {
       no_peserta: cleanNisn,
       nama_lengkap: st.nama_lengkap,
@@ -488,6 +488,12 @@ export async function submitTkaExam(
       waktu_selesai: formatWibTimestamp(),
     },
   ]);
+
+  if (insertError) {
+    throw new Error(
+      insertError.message || 'Gagal menyimpan jawaban ke server Supabase.'
+    );
+  }
 
   return {
     success: true,
