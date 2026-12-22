@@ -5,6 +5,7 @@ import {
   Ban,
   BookOpen,
   CheckCircle,
+  ChevronDown,
   Download,
   Edit3,
   Eye,
@@ -47,7 +48,11 @@ import {
   type SiswaRow,
 } from '@/lib/admin-service';
 import { getAppSettings } from '@/lib/exam-service';
-import { exportRekapNilaiExcel } from '@/lib/excel-export';
+import {
+  buildRekapExcelFileName,
+  exportRekapNilaiExcel,
+  type ExcelExportMode,
+} from '@/lib/excel-export';
 import { normalizeDriveImageUrl } from '@/lib/supabase';
 import { QuestionEditorModal } from './QuestionEditorModal';
 import { SupabaseHealthMonitor } from './SupabaseHealthMonitor';
@@ -67,6 +72,8 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
   const [loading, setLoading] = useState(false);
   const [loadErrors, setLoadErrors] = useState<string[]>([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [exportingExcel, setExportingExcel] = useState(false);
 
   // Data states
   const [paketList, setPaketList] = useState<PaketSoal[]>([]);
@@ -200,6 +207,26 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
       alert(`Berhasil mengimpor ${rows.length} butir soal!`);
     }
     e.target.value = '';
+  };
+
+  const handleExportExcel = async (mode: ExcelExportMode) => {
+    setExportMenuOpen(false);
+    if (filteredNilai.length === 0) return;
+    setExportingExcel(true);
+    try {
+      const fileName = buildRekapExcelFileName(
+        {
+          tingkat: filterTingkat,
+          mapel: filterMapel,
+          kelas: filterKelas,
+          search: searchQuery,
+        },
+        mode
+      );
+      await exportRekapNilaiExcel(filteredNilai, fileName, mode);
+    } finally {
+      setExportingExcel(false);
+    }
   };
 
   const resetFilters = () => {
@@ -948,24 +975,86 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
 
           {/* TAB 2: REKAP NILAI */}
           {activeTab === 'nilai' && (
-            <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden">
+            <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-visible">
               <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h2 className="text-base sm:text-lg font-black text-blue-950">
                     Rekap Nilai Ujian ({filteredNilai.length})
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Filter berdasarkan jenjang, mapel, dan kelas lalu unduh laporan Excel 2 sheet
+                    Filter berdasarkan jenjang, mapel, dan kelas lalu pilih format ekspor Excel
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => exportRekapNilaiExcel(filteredNilai)}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md shadow-emerald-600/20 whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <FileSpreadsheet className="w-4 h-4" />
-                  <span>Unduh Excel (2 Sheet)</span>
-                </button>
+
+                {/* Dropdown Pilihan Ekspor Excel */}
+                <div className="relative shrink-0">
+                  <button
+                    type="button"
+                    disabled={filteredNilai.length === 0 || exportingExcel}
+                    onClick={() => setExportMenuOpen((prev) => !prev)}
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold shadow-md shadow-emerald-600/20 whitespace-nowrap cursor-pointer"
+                  >
+                    <FileSpreadsheet className="w-4 h-4 shrink-0" />
+                    <span>
+                      {exportingExcel
+                        ? 'Menyiapkan Excel...'
+                        : `Unduh Excel (${filteredNilai.length} data)`}
+                    </span>
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 shrink-0 transition-transform ${
+                        exportMenuOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+
+                  {exportMenuOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-20"
+                        onClick={() => setExportMenuOpen(false)}
+                        aria-hidden="true"
+                      />
+                      <div className="absolute right-0 mt-2 w-72 bg-white rounded-2xl border border-slate-200 shadow-xl z-30 p-1.5 space-y-1">
+                        <button
+                          type="button"
+                          onClick={() => handleExportExcel('filtered')}
+                          className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-emerald-50 transition-colors cursor-pointer"
+                        >
+                          <p className="text-xs font-bold text-slate-900">
+                            Sesuai Filter Aktif (2 Sheet)
+                          </p>
+                          <p className="text-[11px] text-slate-500 mt-0.5">
+                            Sheet rekap ({filteredNilai.length} data) + ringkasan statistik
+                          </p>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleExportExcel('per_kelas')}
+                          className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-blue-50 transition-colors cursor-pointer"
+                        >
+                          <p className="text-xs font-bold text-slate-900">
+                            Pisah per Kelas (Multi-Sheet)
+                          </p>
+                          <p className="text-[11px] text-slate-500 mt-0.5">
+                            Setiap kelas menjadi sheet terpisah (X-1, X-2, ...)
+                          </p>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleExportExcel('per_mapel')}
+                          className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-teal-50 transition-colors cursor-pointer"
+                        >
+                          <p className="text-xs font-bold text-slate-900">
+                            Pisah per Mapel (Multi-Sheet)
+                          </p>
+                          <p className="text-[11px] text-slate-500 mt-0.5">
+                            Setiap mata pelajaran menjadi sheet terpisah
+                          </p>
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
 
               {/* Cascading Filter Bar */}

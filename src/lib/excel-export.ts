@@ -1,109 +1,283 @@
 import ExcelJS from 'exceljs';
 import type { NilaiRow } from './admin-service';
 
-export async function exportRekapNilaiExcel(
-  rows: NilaiRow[],
-  fileName = 'Rekap_Nilai_SIPENA.xlsx'
-): Promise<void> {
-  const wb = new ExcelJS.Workbook();
-  wb.creator = 'SIPENA SMA Muhammadiyah 18 Jakarta';
-  wb.created = new Date();
+export type ExcelExportMode = 'filtered' | 'per_kelas' | 'per_mapel';
 
-  // Sheet 1: Rekap Nilai
-  const ws1 = wb.addWorksheet('Rekap Nilai');
-  ws1.columns = [
+export interface ExcelFilterMeta {
+  tingkat?: string;
+  mapel?: string;
+  kelas?: string;
+  search?: string;
+}
+
+function sanitizeFilePart(raw: string): string {
+  return raw
+    .trim()
+    .replace(/[\\/:*?"<>|]+/g, '')
+    .replace(/\s+/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^_|_$/g, '');
+}
+
+export function sanitizeSheetName(raw: string, usedNames: Set<string>): string {
+  const cleaned =
+    String(raw || 'Sheet')
+      .replace(/[\\/?*[\]:]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim() || 'Sheet';
+
+  let candidate = cleaned.slice(0, 31).trim() || 'Sheet';
+  let counter = 2;
+  while (usedNames.has(candidate.toLowerCase())) {
+    const suffix = ` (${counter})`;
+    candidate = `${cleaned.slice(0, 31 - suffix.length).trim()}${suffix}`;
+    counter++;
+  }
+  usedNames.add(candidate.toLowerCase());
+  return candidate;
+}
+
+export function buildRekapExcelFileName(
+  filters: ExcelFilterMeta,
+  mode: ExcelExportMode = 'filtered'
+): string {
+  const parts: string[] = ['Rekap_Nilai'];
+
+  const mapel = filters.mapel ? sanitizeFilePart(filters.mapel) : '';
+  const kelas = filters.kelas ? sanitizeFilePart(filters.kelas) : '';
+  const tingkat = filters.tingkat ? sanitizeFilePart(filters.tingkat) : '';
+  const search = filters.search ? sanitizeFilePart(filters.search) : '';
+
+  if (mapel && kelas) {
+    parts.push(mapel, kelas);
+  } else if (kelas) {
+    parts.push('Kelas', kelas);
+  } else if (mapel) {
+    parts.push(mapel);
+  } else if (tingkat) {
+    parts.push('Tingkat', tingkat);
+  } else if (search) {
+    parts.push('Cari', search.slice(0, 20));
+  } else {
+    parts.push('SIPENA_Semua');
+  }
+
+  if (mode === 'per_kelas') {
+    parts.push('Per_Kelas');
+  } else if (mode === 'per_mapel') {
+    parts.push('Per_Mapel');
+  }
+
+  return `${parts.join('_')}.xlsx`;
+}
+
+function getNumericScore(row: NilaiRow): number {
+  const raw = row.skor ?? row.nilai ?? 0;
+  const num = Number(raw);
+  return Number.isFinite(num) ? num : 0;
+}
+
+function getStudentName(row: NilaiRow): string {
+  return row.nama_siswa || row.nama_lengkap || '-';
+}
+
+function populateRekapSheet(
+  ws: ExcelJS.Worksheet,
+  rows: NilaiRow[],
+  headerColor = 'FF1E40AF'
+): void {
+  ws.columns = [
     { header: 'No', key: 'no', width: 6 },
     { header: 'NISN / No. Peserta', key: 'no_peserta', width: 18 },
-    { header: 'Nama Lengkap', key: 'nama_lengkap', width: 30 },
-    { header: 'Tingkat', key: 'tingkat', width: 10 },
+    { header: 'Nama Lengkap', key: 'nama_siswa', width: 30 },
     { header: 'Kelas', key: 'kelas', width: 12 },
     { header: 'Ruang', key: 'ruang', width: 10 },
-    { header: 'Mata Pelajaran', key: 'mata_pelajaran', width: 22 },
-    { header: 'Kode Soal', key: 'kode_soal', width: 15 },
-    { header: 'Benar', key: 'benar', width: 9 },
-    { header: 'Salah', key: 'salah', width: 9 },
-    { header: 'Kosong', key: 'kosong', width: 9 },
-    { header: 'Nilai Akhir', key: 'nilai', width: 13 },
+    { header: 'Mata Pelajaran', key: 'mata_pelajaran', width: 24 },
+    { header: 'Kode Soal', key: 'kode_soal', width: 16 },
+    { header: 'Nilai / Skor', key: 'skor', width: 13 },
     { header: 'Waktu Selesai', key: 'waktu_selesai', width: 22 },
   ];
 
-  ws1.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  ws1.getRow(1).fill = {
+  ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+  ws.getRow(1).fill = {
     type: 'pattern',
     pattern: 'solid',
-    fgColor: { argb: 'FF1E40AF' },
+    fgColor: { argb: headerColor },
   };
+  ws.getRow(1).alignment = { vertical: 'middle', horizontal: 'center' };
 
   rows.forEach((r, idx) => {
-    ws1.addRow({
+    ws.addRow({
       no: idx + 1,
-      no_peserta: r.no_peserta,
-      nama_lengkap: r.nama_lengkap,
-      tingkat: r.tingkat,
-      kelas: r.kelas,
-      ruang: r.ruang,
-      mata_pelajaran: r.mata_pelajaran,
-      kode_soal: r.kode_soal,
-      benar: r.benar,
-      salah: r.salah,
-      kosong: r.kosong,
-      nilai: Number(r.nilai) || 0,
+      no_peserta: r.no_peserta || '-',
+      nama_siswa: getStudentName(r),
+      kelas: r.kelas || '-',
+      ruang: r.ruang || '-',
+      mata_pelajaran: r.mata_pelajaran || '-',
+      kode_soal: r.kode_soal || '-',
+      skor: getNumericScore(r),
       waktu_selesai: r.waktu_selesai || '-',
     });
   });
 
   if (rows.length > 0) {
     const lastDataRow = rows.length + 1;
-    ws1.addRow({});
-    const avgRow = ws1.addRow({
-      nama_lengkap: 'Rata-rata Nilai',
-      nilai: { formula: `AVERAGE(L2:L${lastDataRow})` },
+    ws.addRow({});
+
+    const avgRow = ws.addRow({
+      nama_siswa: 'Rata-rata Nilai',
+      skor: { formula: `AVERAGE(H2:H${lastDataRow})` },
     });
     avgRow.font = { bold: true };
 
-    const maxRow = ws1.addRow({
-      nama_lengkap: 'Nilai Tertinggi',
-      nilai: { formula: `MAX(L2:L${lastDataRow})` },
+    const maxRow = ws.addRow({
+      nama_siswa: 'Nilai Tertinggi',
+      skor: { formula: `MAX(H2:H${lastDataRow})` },
     });
     maxRow.font = { bold: true };
 
-    const minRow = ws1.addRow({
-      nama_lengkap: 'Nilai Terendah',
-      nilai: { formula: `MIN(L2:L${lastDataRow})` },
+    const minRow = ws.addRow({
+      nama_siswa: 'Nilai Terendah',
+      skor: { formula: `MIN(H2:H${lastDataRow})` },
     });
     minRow.font = { bold: true };
   }
 
-  // Sheet 2: Analisis Butir Soal (Ringkasan Jawaban Siswa)
-  const ws2 = wb.addWorksheet('Analisis Butir Soal');
-  ws2.columns = [
-    { header: 'No', key: 'no', width: 6 },
-    { header: 'NISN', key: 'no_peserta', width: 18 },
-    { header: 'Nama Lengkap', key: 'nama_lengkap', width: 28 },
-    { header: 'Kelas', key: 'kelas', width: 12 },
-    { header: 'Kode Soal', key: 'kode_soal', width: 15 },
-    { header: 'Nilai', key: 'nilai', width: 10 },
-    { header: 'Detail Jawaban (JSON)', key: 'jawaban_siswa', width: 60 },
+  ws.views = [{ state: 'frozen', ySplit: 1 }];
+}
+
+function populateSummarySheet(ws: ExcelJS.Worksheet, rows: NilaiRow[]): void {
+  ws.columns = [
+    { header: 'Indikator / Ringkasan', key: 'label', width: 30 },
+    { header: 'Nilai / Jumlah', key: 'value', width: 18 },
+    { header: 'Rata-rata', key: 'avg', width: 14 },
+    { header: 'Tertinggi', key: 'max', width: 14 },
+    { header: 'Terendah', key: 'min', width: 14 },
   ];
 
-  ws2.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  ws2.getRow(1).fill = {
+  ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+  ws.getRow(1).fill = {
     type: 'pattern',
     pattern: 'solid',
     fgColor: { argb: 'FF0F766E' },
   };
+  ws.getRow(1).alignment = { vertical: 'middle', horizontal: 'center' };
 
-  rows.forEach((r, idx) => {
-    ws2.addRow({
-      no: idx + 1,
-      no_peserta: r.no_peserta,
-      nama_lengkap: r.nama_lengkap,
-      kelas: r.kelas,
-      kode_soal: r.kode_soal,
-      nilai: Number(r.nilai) || 0,
-      jawaban_siswa: r.jawaban_siswa || '{}',
+  const scores = rows.map(getNumericScore);
+  const total = rows.length;
+  const avg =
+    total > 0 ? Math.round((scores.reduce((a, b) => a + b, 0) / total) * 100) / 100 : 0;
+  const max = total > 0 ? Math.max(...scores) : 0;
+  const min = total > 0 ? Math.min(...scores) : 0;
+
+  ws.addRow({ label: 'Jumlah Peserta / Data', value: total });
+  ws.addRow({ label: 'Rata-rata Nilai Keseluruhan', value: avg });
+  ws.addRow({ label: 'Nilai Tertinggi', value: max });
+  ws.addRow({ label: 'Nilai Terendah', value: min });
+
+  if (rows.length > 0) {
+    ws.addRow({});
+    const subHeader = ws.addRow({
+      label: 'Ringkasan per Mata Pelajaran',
+      value: 'Jumlah',
+      avg: 'Rata-rata',
+      max: 'Tertinggi',
+      min: 'Terendah',
     });
-  });
+    subHeader.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    subHeader.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: 'FF1E3A8A' },
+    };
+
+    const byMapel = new Map<string, number[]>();
+    rows.forEach((r) => {
+      const key = (r.mata_pelajaran || 'Tanpa Mapel').trim();
+      const arr = byMapel.get(key) || [];
+      arr.push(getNumericScore(r));
+      byMapel.set(key, arr);
+    });
+
+    Array.from(byMapel.entries())
+      .sort(([a], [b]) => a.localeCompare(b, 'id'))
+      .forEach(([mapel, vals]) => {
+        const mAvg =
+          Math.round((vals.reduce((acc, v) => acc + v, 0) / vals.length) * 100) / 100;
+        ws.addRow({
+          label: mapel,
+          value: vals.length,
+          avg: mAvg,
+          max: Math.max(...vals),
+          min: Math.min(...vals),
+        });
+      });
+  }
+
+  ws.views = [{ state: 'frozen', ySplit: 1 }];
+}
+
+export async function exportRekapNilaiExcel(
+  rows: NilaiRow[],
+  fileName = 'Rekap_Nilai_SIPENA_Semua.xlsx',
+  mode: ExcelExportMode = 'filtered'
+): Promise<void> {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'SIPENA SMA Muhammadiyah 18 Jakarta';
+  wb.created = new Date();
+
+  const usedNames = new Set<string>();
+
+  if (mode === 'per_kelas') {
+    const groups = new Map<string, NilaiRow[]>();
+    rows.forEach((r) => {
+      const key = (r.kelas || 'Tanpa Kelas').trim() || 'Tanpa Kelas';
+      const arr = groups.get(key) || [];
+      arr.push(r);
+      groups.set(key, arr);
+    });
+
+    if (groups.size === 0) {
+      const ws = wb.addWorksheet(sanitizeSheetName('Rekap Nilai', usedNames));
+      populateRekapSheet(ws, []);
+    } else {
+      Array.from(groups.entries())
+        .sort(([a], [b]) => a.localeCompare(b, 'id', { numeric: true }))
+        .forEach(([kelas, groupRows]) => {
+          const sheetName = sanitizeSheetName(kelas, usedNames);
+          const ws = wb.addWorksheet(sheetName);
+          populateRekapSheet(ws, groupRows, 'FF1E40AF');
+        });
+    }
+  } else if (mode === 'per_mapel') {
+    const groups = new Map<string, NilaiRow[]>();
+    rows.forEach((r) => {
+      const key = (r.mata_pelajaran || 'Tanpa Mapel').trim() || 'Tanpa Mapel';
+      const arr = groups.get(key) || [];
+      arr.push(r);
+      groups.set(key, arr);
+    });
+
+    if (groups.size === 0) {
+      const ws = wb.addWorksheet(sanitizeSheetName('Rekap Nilai', usedNames));
+      populateRekapSheet(ws, []);
+    } else {
+      Array.from(groups.entries())
+        .sort(([a], [b]) => a.localeCompare(b, 'id'))
+        .forEach(([mapel, groupRows]) => {
+          const sheetName = sanitizeSheetName(mapel, usedNames);
+          const ws = wb.addWorksheet(sheetName);
+          populateRekapSheet(ws, groupRows, 'FF0F766E');
+        });
+    }
+  } else {
+    // Default: Sesuai Filter Aktif (2 Sheet)
+    const ws1 = wb.addWorksheet(sanitizeSheetName('Rekap Nilai', usedNames));
+    populateRekapSheet(ws1, rows, 'FF1E40AF');
+
+    const ws2 = wb.addWorksheet(sanitizeSheetName('Ringkasan Statistik', usedNames));
+    populateSummarySheet(ws2, rows);
+  }
 
   const buffer = await wb.xlsx.writeBuffer();
   const blob = new Blob([buffer], {
