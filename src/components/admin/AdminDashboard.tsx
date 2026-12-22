@@ -238,39 +238,78 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
     setSearchQuery('');
   };
 
+  const matchesTingkat = (
+    rowTingkat?: string,
+    rowKelas?: string,
+    target?: string
+  ): boolean => {
+    const t = (target || '').trim().toUpperCase();
+    if (!t) return true;
+    const rt = (rowTingkat || '').trim().toUpperCase();
+    if (rt) return rt === t;
+    const k = (rowKelas || '').trim().toUpperCase();
+    return k === t || k.startsWith(`${t}-`) || k.startsWith(`${t} `);
+  };
+
+  const matchesExactCi = (value?: string, target?: string): boolean => {
+    const t = (target || '').trim().toLowerCase();
+    if (!t) return true;
+    return (value || '').trim().toLowerCase() === t;
+  };
+
   // Dynamic cascading filter options (Jenjang -> Mapel -> Kelas -> Ruang)
   const tingkatOptions = useMemo(() => {
     const set = new Set<string>();
-    siswaList.forEach((s) => s.tingkat && set.add(s.tingkat));
-    nilaiList.forEach((n) => n.tingkat && set.add(n.tingkat));
-    paketList.forEach((p) => p.tingkat && set.add(p.tingkat));
+    siswaList.forEach((s) => s.tingkat && set.add(s.tingkat.trim()));
+    nilaiList.forEach((n) => n.tingkat && set.add(n.tingkat.trim()));
+    paketList.forEach((p) => p.tingkat && set.add(p.tingkat.trim()));
     return Array.from(set).sort();
   }, [siswaList, nilaiList, paketList]);
+
+  const nilaiMapelOptions = useMemo(() => {
+    const set = new Set<string>();
+    nilaiList
+      .filter((n) => matchesTingkat(n.tingkat, n.kelas, filterTingkat))
+      .forEach((n) => n.mata_pelajaran && set.add(n.mata_pelajaran.trim()));
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'id'));
+  }, [nilaiList, filterTingkat]);
+
+  const nilaiKelasOptions = useMemo(() => {
+    const set = new Set<string>();
+    nilaiList
+      .filter(
+        (n) =>
+          matchesTingkat(n.tingkat, n.kelas, filterTingkat) &&
+          matchesExactCi(n.mata_pelajaran, filterMapel)
+      )
+      .forEach((n) => n.kelas && set.add(n.kelas.trim()));
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'id', { numeric: true }));
+  }, [nilaiList, filterTingkat, filterMapel]);
 
   const mapelOptions = useMemo(() => {
     const set = new Set<string>();
     nilaiList
-      .filter((n) => !filterTingkat || n.tingkat === filterTingkat)
-      .forEach((n) => n.mata_pelajaran && set.add(n.mata_pelajaran));
+      .filter((n) => matchesTingkat(n.tingkat, n.kelas, filterTingkat))
+      .forEach((n) => n.mata_pelajaran && set.add(n.mata_pelajaran.trim()));
     paketList
-      .filter((p) => !filterTingkat || p.tingkat === filterTingkat)
-      .forEach((p) => p.mata_pelajaran && set.add(p.mata_pelajaran));
-    return Array.from(set).sort();
+      .filter((p) => !filterTingkat || matchesExactCi(p.tingkat, filterTingkat))
+      .forEach((p) => p.mata_pelajaran && set.add(p.mata_pelajaran.trim()));
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'id'));
   }, [nilaiList, paketList, filterTingkat]);
 
   const kelasOptions = useMemo(() => {
     const set = new Set<string>();
     siswaList
-      .filter((s) => !filterTingkat || s.tingkat === filterTingkat)
-      .forEach((s) => s.kelas && set.add(s.kelas));
+      .filter((s) => matchesTingkat(s.tingkat, s.kelas, filterTingkat))
+      .forEach((s) => s.kelas && set.add(s.kelas.trim()));
     nilaiList
       .filter(
         (n) =>
-          (!filterTingkat || n.tingkat === filterTingkat) &&
-          (!filterMapel || n.mata_pelajaran === filterMapel)
+          matchesTingkat(n.tingkat, n.kelas, filterTingkat) &&
+          matchesExactCi(n.mata_pelajaran, filterMapel)
       )
-      .forEach((n) => n.kelas && set.add(n.kelas));
-    return Array.from(set).sort();
+      .forEach((n) => n.kelas && set.add(n.kelas.trim()));
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'id', { numeric: true }));
   }, [siswaList, nilaiList, filterTingkat, filterMapel]);
 
   const ruangOptions = useMemo(() => {
@@ -314,14 +353,15 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
   const filteredNilai = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return nilaiList.filter((n) => {
-      if (filterTingkat && n.tingkat !== filterTingkat) return false;
-      if (filterMapel && n.mata_pelajaran !== filterMapel) return false;
-      if (filterKelas && n.kelas !== filterKelas) return false;
+      if (!matchesTingkat(n.tingkat, n.kelas, filterTingkat)) return false;
+      if (!matchesExactCi(n.mata_pelajaran, filterMapel)) return false;
+      if (!matchesExactCi(n.kelas, filterKelas)) return false;
       if (
         q &&
         !(
           (n.no_peserta || '').toLowerCase().includes(q) ||
           (n.nama_lengkap || '').toLowerCase().includes(q) ||
+          (n.nama_siswa || '').toLowerCase().includes(q) ||
           (n.kelas || '').toLowerCase().includes(q) ||
           (n.mata_pelajaran || '').toLowerCase().includes(q)
         )
@@ -1094,7 +1134,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                   className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                 >
                   <option value="">Semua Mapel</option>
-                  {mapelOptions.map((m) => (
+                  {nilaiMapelOptions.map((m) => (
                     <option key={m} value={m}>
                       {m}
                     </option>
@@ -1106,7 +1146,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                   className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                 >
                   <option value="">Semua Kelas</option>
-                  {kelasOptions.map((k) => (
+                  {nilaiKelasOptions.map((k) => (
                     <option key={k} value={k}>
                       {k}
                     </option>

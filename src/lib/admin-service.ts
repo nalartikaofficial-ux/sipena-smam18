@@ -217,6 +217,14 @@ export interface NilaiRow {
   waktu_selesai?: string;
 }
 
+function inferTingkatFromKelas(kelas: string): string {
+  const k = kelas.trim().toUpperCase();
+  if (k === 'XII' || k.startsWith('XII-') || k.startsWith('XII ')) return 'XII';
+  if (k === 'XI' || k.startsWith('XI-') || k.startsWith('XI ')) return 'XI';
+  if (k === 'X' || k.startsWith('X-') || k.startsWith('X ')) return 'X';
+  return '';
+}
+
 export async function loadNilai(): Promise<NilaiRow[]> {
   const pageSize = 1000;
   let from = 0;
@@ -252,18 +260,19 @@ export async function loadNilai(): Promise<NilaiRow[]> {
         : row.detail_jawaban_json
         ? JSON.stringify(row.detail_jawaban_json)
         : '';
-    const namaSiswa = String(row.nama_siswa ?? '');
+    const namaSiswa = String(row.nama_siswa ?? '').trim();
+    const kelasVal = String(row.kelas ?? '-').trim();
 
     return {
       id: row.id as number | string,
-      no_peserta: String(row.no_peserta ?? ''),
+      no_peserta: String(row.no_peserta ?? '').trim(),
       nama_lengkap: namaSiswa,
       nama_siswa: namaSiswa,
-      tingkat: '',
-      kelas: String(row.kelas ?? '-'),
-      ruang: String(row.ruang ?? '-'),
-      mata_pelajaran: String(row.mata_pelajaran ?? ''),
-      kode_soal: String(row.kode_soal ?? ''),
+      tingkat: inferTingkatFromKelas(kelasVal),
+      kelas: kelasVal,
+      ruang: String(row.ruang ?? '-').trim(),
+      mata_pelajaran: String(row.mata_pelajaran ?? '').trim(),
+      kode_soal: String(row.kode_soal ?? '').trim(),
       nilai: score,
       skor: score,
       benar: 0,
