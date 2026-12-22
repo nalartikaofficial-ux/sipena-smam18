@@ -201,27 +201,79 @@ export interface NilaiRow {
   id: number | string;
   no_peserta: string;
   nama_lengkap: string;
+  nama_siswa?: string;
   tingkat: string;
   kelas: string;
   ruang: string;
   mata_pelajaran: string;
   kode_soal: string;
   nilai: number;
+  skor?: number;
   benar: number;
   salah: number;
   kosong: number;
   jawaban_siswa?: string;
+  detail_jawaban_json?: string;
   waktu_selesai?: string;
 }
 
 export async function loadNilai(): Promise<NilaiRow[]> {
-  const { data, error } = await supabase
-    .from('nilai')
-    .select('*')
-    .order('id', { ascending: false })
-    .range(0, 4999);
-  if (error) throw error;
-  return (data || []) as NilaiRow[];
+  const pageSize = 1000;
+  let from = 0;
+  const allRows: Record<string, unknown>[] = [];
+
+  while (true) {
+    const { data, error } = await supabase
+      .from('nilai')
+      .select(
+        'id, no_peserta, nama_siswa, kelas, ruang, mata_pelajaran, kode_soal, skor, waktu_selesai, detail_jawaban_json'
+      )
+      .order('id', { ascending: false })
+      .range(from, from + pageSize - 1);
+
+    if (error) throw error;
+    if (!data || data.length === 0) break;
+
+    allRows.push(...data);
+    if (data.length < pageSize) break;
+    from += pageSize;
+  }
+
+  return allRows.map((row) => {
+    const rawScore = row.skor;
+    const parsedScore =
+      rawScore !== null && rawScore !== undefined && rawScore !== ''
+        ? Number(rawScore)
+        : 0;
+    const score = Number.isFinite(parsedScore) ? parsedScore : 0;
+    const detailJson =
+      typeof row.detail_jawaban_json === 'string'
+        ? row.detail_jawaban_json
+        : row.detail_jawaban_json
+        ? JSON.stringify(row.detail_jawaban_json)
+        : '';
+    const namaSiswa = String(row.nama_siswa ?? '');
+
+    return {
+      id: row.id as number | string,
+      no_peserta: String(row.no_peserta ?? ''),
+      nama_lengkap: namaSiswa,
+      nama_siswa: namaSiswa,
+      tingkat: '',
+      kelas: String(row.kelas ?? '-'),
+      ruang: String(row.ruang ?? '-'),
+      mata_pelajaran: String(row.mata_pelajaran ?? ''),
+      kode_soal: String(row.kode_soal ?? ''),
+      nilai: score,
+      skor: score,
+      benar: 0,
+      salah: 0,
+      kosong: 0,
+      jawaban_siswa: detailJson,
+      detail_jawaban_json: detailJson,
+      waktu_selesai: row.waktu_selesai ? String(row.waktu_selesai) : '-',
+    };
+  });
 }
 
 export async function deleteNilai(id: number | string): Promise<void> {
