@@ -463,23 +463,23 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
   const renderSidebarContent = (isMobile = false) => (
     <div className="flex flex-col h-full">
       {/* Brand */}
-      <div className="px-5 py-5 border-b border-slate-800 flex items-center justify-between gap-2">
+      <div className="px-5 py-5 border-b border-white/15 flex items-center justify-between gap-2">
         <div className="flex items-center gap-3 min-w-0">
           <img
             src="/sipena-logo.jpeg"
             alt="Logo SIPENA"
-            className="w-10 h-10 rounded-full object-contain bg-white border border-slate-700 shadow-sm shrink-0"
+            className="w-10 h-10 rounded-full object-contain bg-white border border-white/20 shadow-sm shrink-0"
           />
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <span className="text-sm font-black text-white tracking-tight leading-none">
                 SIPENA
               </span>
-              <span className="px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-200 border border-blue-400/30 text-[9px] font-bold uppercase tracking-wider leading-none">
+              <span className="px-1.5 py-0.5 rounded bg-sky-400/20 text-sky-200 border border-sky-300/30 text-[9px] font-bold uppercase tracking-wider leading-none">
                 {staff.role}
               </span>
             </div>
-            <p className="text-[11px] text-slate-400 truncate mt-1">Panel Manajemen CBT</p>
+            <p className="text-[11px] text-slate-300 truncate mt-1">Panel Manajemen CBT</p>
           </div>
         </div>
         {isMobile && (
@@ -487,7 +487,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
             type="button"
             onClick={() => setSidebarOpen(false)}
             aria-label="Tutup menu"
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+            className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -496,7 +496,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
 
       {/* Navigation Items */}
       <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto" aria-label="Menu Dashboard">
-        <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+        <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
           Menu Utama
         </p>
         {visibleTabs.map((t) => {
@@ -511,11 +511,11 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
               }}
               className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
                 isActive
-                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-950/50'
-                  : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+                  ? 'bg-white/15 text-white border-l-4 border-sky-400 shadow-xs'
+                  : 'text-slate-200/85 border-l-4 border-transparent hover:bg-white/10 hover:text-white'
               }`}
             >
-              <span className={isActive ? 'text-blue-100' : 'text-slate-400'}>{t.icon}</span>
+              <span className={isActive ? 'text-sky-300' : 'text-slate-300/80'}>{t.icon}</span>
               <span className="truncate">{t.label}</span>
             </button>
           );
@@ -523,20 +523,20 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
       </nav>
 
       {/* Staff Profile & Logout */}
-      <div className="p-4 border-t border-slate-800 space-y-2.5 bg-slate-950/50">
+      <div className="p-4 border-t border-white/15 space-y-2.5 bg-[#142540]/70">
         <div className="flex items-center gap-2.5 px-2">
-          <div className="w-9 h-9 rounded-xl bg-blue-500/20 text-blue-300 border border-blue-400/20 flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-white/10 text-sky-300 border border-white/15 flex items-center justify-center shrink-0">
             <ShieldCheck className="w-4 h-4" />
           </div>
           <div className="min-w-0">
             <p className="text-xs font-bold text-white truncate">{staff.nama}</p>
-            <p className="text-[11px] text-slate-400 capitalize">{staff.role}</p>
+            <p className="text-[11px] text-slate-300 capitalize">{staff.role}</p>
           </div>
         </div>
         <button
           type="button"
           onClick={onLogout}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-slate-800/80 hover:bg-rose-600/20 text-rose-300 hover:text-rose-200 border border-slate-700 hover:border-rose-500/40 text-xs font-bold transition-colors cursor-pointer"
+          className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-white/10 hover:bg-rose-500/25 text-rose-100 hover:text-white border border-white/15 hover:border-rose-300/40 text-xs font-bold transition-colors cursor-pointer"
         >
           <LogOut className="w-4 h-4" />
           <span>Keluar dari Panel</span>
@@ -548,18 +548,18 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
   return (
     <div className="min-h-screen bg-slate-50 flex">
       {/* 1. Desktop Left Sidebar */}
-      <aside className="hidden lg:flex lg:w-64 lg:shrink-0 bg-[#0f172a] border-r border-slate-800 sticky top-0 h-screen flex-col">
+      <aside className="hidden lg:flex lg:w-64 lg:shrink-0 bg-[#1b3152] border-r border-slate-900/15 sticky top-0 h-screen flex-col">
         {renderSidebarContent(false)}
       </aside>
 
       {/* Mobile / Tablet Slide-over Drawer */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-50 lg:hidden flex bg-slate-950/60 backdrop-blur-xs"
+          className="fixed inset-0 z-50 lg:hidden flex bg-slate-950/55 backdrop-blur-xs"
           onClick={() => setSidebarOpen(false)}
         >
           <aside
-            className="w-72 max-w-[85vw] bg-[#0f172a] h-full shadow-2xl border-r border-slate-800"
+            className="w-72 max-w-[85vw] bg-[#1b3152] h-full shadow-2xl border-r border-white/10"
             onClick={(e) => e.stopPropagation()}
           >
             {renderSidebarContent(true)}
@@ -1224,7 +1224,9 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                           <td className="px-4 py-3.5 text-slate-700 whitespace-nowrap">
                             {n.kelas}
                           </td>
-                          <td className="px-4 py-3.5 text-slate-700">{n.mata_pelajaran}</td>
+                          <td className="px-4 py-3.5 text-slate-700 whitespace-nowrap">
+                            {n.mata_pelajaran}
+                          </td>
                           <td className="px-4 py-3.5">
                             <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-blue-50 text-blue-900 font-extrabold text-sm tabular-nums">
                               {n.nilai}
@@ -1534,11 +1536,35 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                   <tbody className="divide-y divide-slate-100">
                     {filteredGuru.length === 0 ? (
                       <tr>
-                        <td
-                          colSpan={4}
-                          className="px-5 py-10 text-center text-sm text-slate-400"
-                        >
-                          Tidak ada data guru ditemukan.
+                        <td colSpan={4} className="px-5 py-12 text-center">
+                          <div className="max-w-xs mx-auto space-y-3">
+                            <div className="w-12 h-12 mx-auto rounded-2xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center">
+                              <GraduationCap className="w-6 h-6" />
+                            </div>
+                            <div className="space-y-1">
+                              <p className="text-sm font-bold text-slate-700">
+                                Tidak ada data guru ditemukan.
+                              </p>
+                              <p className="text-xs text-slate-500">
+                                Tambahkan akun pengajar agar guru dapat mengelola paket soal.
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setGuruModal({
+                                  username: '',
+                                  password: '',
+                                  nama: '',
+                                  mata_pelajaran: '',
+                                })
+                              }
+                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                            >
+                              <Plus className="w-4 h-4" />
+                              <span>Tambah Guru</span>
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ) : (
@@ -1585,84 +1611,87 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
 
           {/* TAB 5: PENGATURAN */}
           {activeTab === 'pengaturan' && (
-            <div className="space-y-6 max-w-3xl">
+            <div className="space-y-6 w-full">
               {staff.role === 'admin' && <SupabaseHealthMonitor />}
 
-              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-sm">
-              <div className="mb-6">
-                <h2 className="text-base sm:text-lg font-black text-blue-950">
-                  Pengaturan Identitas Sekolah
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Perubahan akan langsung tampil pada landing page dan ruang ujian peserta
-                </p>
-              </div>
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  await saveAppSettings(settings);
-                  alert('Pengaturan berhasil disimpan!');
-                }}
-                className="space-y-4"
-              >
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-                    URL Logo Sekolah
-                  </label>
-                  <input
-                    type="text"
-                    value={settings.logoUrl}
-                    onChange={(e) => setSettings({ ...settings, logoUrl: e.target.value })}
-                    className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-600/10 focus:border-blue-600 transition-all"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-                    Judul Aplikasi
-                  </label>
-                  <input
-                    type="text"
-                    value={settings.title}
-                    onChange={(e) => setSettings({ ...settings, title: e.target.value })}
-                    className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-600/10 focus:border-blue-600 transition-all"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-                    Subjudul / Nama Sekolah
-                  </label>
-                  <input
-                    type="text"
-                    value={settings.subtitle}
-                    onChange={(e) => setSettings({ ...settings, subtitle: e.target.value })}
-                    className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-600/10 focus:border-blue-600 transition-all"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-                    Token Keluar Exambro (Pengawas)
-                  </label>
-                  <input
-                    type="text"
-                    value={settings.exitToken ?? ''}
-                    onChange={(e) =>
-                      setSettings({ ...settings, exitToken: e.target.value.toUpperCase() })
-                    }
-                    placeholder="Contoh: SMAM18EXIT"
-                    className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/60 text-sm font-mono uppercase tracking-wider focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-600/10 focus:border-blue-600 transition-all"
-                  />
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    Digunakan pengawas untuk menutup aplikasi Exambro Android dan mereset alarm pelanggaran. Default: <code className="font-mono font-bold text-slate-700">SMAM18EXIT</code>
+              <div className="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 shadow-sm">
+                <div className="mb-6">
+                  <h2 className="text-base sm:text-lg font-black text-blue-950">
+                    Pengaturan Identitas Sekolah
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Perubahan akan langsung tampil pada landing page dan ruang ujian peserta
                   </p>
                 </div>
-                <div className="pt-2">
-                  <button
-                    type="submit"
-                    className="px-6 py-3 rounded-xl bg-gradient-to-r from-blue-900 to-indigo-700 hover:from-blue-950 hover:to-indigo-800 text-white text-sm font-bold shadow-md shadow-blue-900/15 transition-all cursor-pointer"
-                  >
-                    Simpan Pengaturan
-                  </button>
-                </div>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    await saveAppSettings(settings);
+                    alert('Pengaturan berhasil disimpan!');
+                  }}
+                  className="space-y-5"
+                >
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                        URL Logo Sekolah
+                      </label>
+                      <input
+                        type="text"
+                        value={settings.logoUrl}
+                        onChange={(e) => setSettings({ ...settings, logoUrl: e.target.value })}
+                        className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-600/10 focus:border-blue-600 transition-all"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                        Judul Aplikasi
+                      </label>
+                      <input
+                        type="text"
+                        value={settings.title}
+                        onChange={(e) => setSettings({ ...settings, title: e.target.value })}
+                        className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-600/10 focus:border-blue-600 transition-all"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                        Subjudul / Nama Sekolah
+                      </label>
+                      <input
+                        type="text"
+                        value={settings.subtitle}
+                        onChange={(e) => setSettings({ ...settings, subtitle: e.target.value })}
+                        className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-600/10 focus:border-blue-600 transition-all"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                        Token Keluar Exambro (Pengawas)
+                      </label>
+                      <input
+                        type="text"
+                        value={settings.exitToken ?? ''}
+                        onChange={(e) =>
+                          setSettings({ ...settings, exitToken: e.target.value.toUpperCase() })
+                        }
+                        placeholder="Contoh: SMAM18EXIT"
+                        className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm font-mono uppercase tracking-wider focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-600/10 focus:border-blue-600 transition-all"
+                      />
+                      <p className="text-[11px] text-slate-500 mt-1">
+                        Digunakan pengawas untuk menutup aplikasi Exambro Android dan mereset alarm pelanggaran. Default:{' '}
+                        <code className="font-mono font-bold text-slate-700">SMAM18EXIT</code>
+                      </p>
+                    </div>
+                  </div>
+                  <div className="pt-1 flex justify-end">
+                    <button
+                      type="submit"
+                      className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-blue-900 to-indigo-700 hover:from-blue-950 hover:to-indigo-800 text-white text-sm font-bold shadow-md shadow-blue-900/15 transition-all cursor-pointer"
+                    >
+                      Simpan Pengaturan
+                    </button>
+                  </div>
               </form>
               </div>
             </div>
