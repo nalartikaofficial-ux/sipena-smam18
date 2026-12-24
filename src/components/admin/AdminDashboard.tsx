@@ -1819,7 +1819,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
 
       {paketModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs"
           onClick={() => setPaketModal(null)}
         >
           <form
@@ -1830,85 +1830,127 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
               refreshAll();
             }}
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200"
+            className="bg-white rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl border border-slate-200"
           >
-            <div className="h-1.5 w-full bg-gradient-to-r from-blue-950 via-blue-700 to-indigo-600" />
-            <div className="p-6 space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-black text-blue-950">
-                  {paketModal.id ? 'Edit Paket Soal' : 'Tambah Paket Soal'}
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setPaketModal(null)}
-                  className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+            {/* Header */}
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 border border-blue-100 flex items-center justify-center shrink-0">
+                  <BookOpen className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-lg font-bold text-slate-800 leading-tight">
+                    {paketModal.id ? 'Edit Paket Soal' : 'Tambah Paket Soal'}
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Lengkapi informasi paket soal, token, dan durasi ujian
+                  </p>
+                </div>
               </div>
-              <input
-                type="text"
-                required
-                placeholder="Kode Soal (misal: MTK-XII-1)"
-                value={paketModal.kode_soal || ''}
-                onChange={(e) => setPaketModal({ ...paketModal, kode_soal: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
-              />
-              <input
-                type="text"
-                required
-                placeholder="Tingkat (misal: XII)"
-                value={paketModal.tingkat || ''}
-                onChange={(e) => setPaketModal({ ...paketModal, tingkat: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
-              />
-              <input
-                type="text"
-                required
-                placeholder="Mata Pelajaran"
-                value={paketModal.mata_pelajaran || ''}
-                onChange={(e) =>
-                  setPaketModal({ ...paketModal, mata_pelajaran: e.target.value })
-                }
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
-              />
-              <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setPaketModal(null)}
+                aria-label="Tutup modal"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="px-6 py-5 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Kode Soal
+                </label>
                 <input
                   type="text"
                   required
-                  placeholder="Token"
-                  value={paketModal.token || ''}
-                  onChange={(e) =>
-                    setPaketModal({ ...paketModal, token: e.target.value.toUpperCase() })
-                  }
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm font-mono font-bold uppercase focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
-                />
-                <input
-                  type="number"
-                  required
-                  placeholder="Waktu (Menit)"
-                  value={paketModal.waktu_menit || 60}
-                  onChange={(e) =>
-                    setPaketModal({ ...paketModal, waktu_menit: Number(e.target.value) })
-                  }
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+                  placeholder="Contoh: MTK-XII-1"
+                  value={paketModal.kode_soal || ''}
+                  onChange={(e) => setPaketModal({ ...paketModal, kode_soal: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
                 />
               </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setPaketModal(null)}
-                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-900 to-indigo-700 text-white text-sm font-bold shadow-sm cursor-pointer"
-                >
-                  Simpan
-                </button>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Tingkat
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Contoh: XII"
+                    value={paketModal.tingkat || ''}
+                    onChange={(e) => setPaketModal({ ...paketModal, tingkat: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Mata Pelajaran
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Contoh: Matematika"
+                    value={paketModal.mata_pelajaran || ''}
+                    onChange={(e) =>
+                      setPaketModal({ ...paketModal, mata_pelajaran: e.target.value })
+                    }
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
+                  />
+                </div>
               </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Token Ujian
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Contoh: TOKEN1"
+                    value={paketModal.token || ''}
+                    onChange={(e) =>
+                      setPaketModal({ ...paketModal, token: e.target.value.toUpperCase() })
+                    }
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-mono font-bold uppercase text-slate-900 placeholder:text-slate-400 placeholder:font-sans placeholder:font-normal placeholder:normal-case focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Waktu (Menit)
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    placeholder="60"
+                    value={paketModal.waktu_menit || 60}
+                    onChange={(e) =>
+                      setPaketModal({ ...paketModal, waktu_menit: Number(e.target.value) })
+                    }
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="border-t border-slate-100 bg-slate-50/60 px-6 py-4 flex justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setPaketModal(null)}
+                className="px-4 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-sm font-semibold transition-colors cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2 rounded-lg bg-[#1e3a5f] hover:bg-[#162d4a] text-white text-sm font-semibold shadow-xs transition-colors cursor-pointer"
+              >
+                Simpan Data
+              </button>
             </div>
           </form>
         </div>
@@ -1916,7 +1958,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
 
       {siswaModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs"
           onClick={() => setSiswaModal(null)}
         >
           <form
@@ -1927,79 +1969,121 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
               refreshAll();
             }}
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200"
+            className="bg-white rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl border border-slate-200"
           >
-            <div className="h-1.5 w-full bg-gradient-to-r from-blue-950 via-blue-700 to-indigo-600" />
-            <div className="p-6 space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-black text-blue-950">Data Siswa</h3>
-                <button
-                  type="button"
-                  onClick={() => setSiswaModal(null)}
-                  className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+            {/* Header */}
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 border border-blue-100 flex items-center justify-center shrink-0">
+                  <Users className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-lg font-bold text-slate-800 leading-tight">
+                    {siswaModal.id ? 'Edit Data Siswa' : 'Tambah Data Siswa'}
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Lengkapi data peserta ujian dengan benar
+                  </p>
+                </div>
               </div>
-              <input
-                type="text"
-                required
-                placeholder="NISN / No. Peserta"
-                value={siswaModal.no_peserta || ''}
-                onChange={(e) => setSiswaModal({ ...siswaModal, no_peserta: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
-              />
-              <input
-                type="text"
-                required
-                placeholder="Nama Lengkap"
-                value={siswaModal.nama_lengkap || ''}
-                onChange={(e) =>
-                  setSiswaModal({ ...siswaModal, nama_lengkap: e.target.value })
-                }
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
-              />
-              <div className="grid grid-cols-3 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setSiswaModal(null)}
+                aria-label="Tutup modal"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="px-6 py-5 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  NISN / No. Peserta
+                </label>
                 <input
                   type="text"
                   required
-                  placeholder="Tingkat"
-                  value={siswaModal.tingkat || ''}
-                  onChange={(e) => setSiswaModal({ ...siswaModal, tingkat: e.target.value })}
-                  className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+                  placeholder="Contoh: 0081234567"
+                  value={siswaModal.no_peserta || ''}
+                  onChange={(e) => setSiswaModal({ ...siswaModal, no_peserta: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
                 />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Nama Lengkap
+                </label>
                 <input
                   type="text"
                   required
-                  placeholder="Kelas"
-                  value={siswaModal.kelas || ''}
-                  onChange={(e) => setSiswaModal({ ...siswaModal, kelas: e.target.value })}
-                  className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
-                />
-                <input
-                  type="text"
-                  required
-                  placeholder="Ruang"
-                  value={siswaModal.ruang || ''}
-                  onChange={(e) => setSiswaModal({ ...siswaModal, ruang: e.target.value })}
-                  className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+                  placeholder="Masukkan nama lengkap peserta"
+                  value={siswaModal.nama_lengkap || ''}
+                  onChange={(e) =>
+                    setSiswaModal({ ...siswaModal, nama_lengkap: e.target.value })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
                 />
               </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setSiswaModal(null)}
-                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-900 to-indigo-700 text-white text-sm font-bold shadow-sm cursor-pointer"
-                >
-                  Simpan
-                </button>
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Tingkat
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="X / XI / XII"
+                    value={siswaModal.tingkat || ''}
+                    onChange={(e) => setSiswaModal({ ...siswaModal, tingkat: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Kelas
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Contoh: XI-1"
+                    value={siswaModal.kelas || ''}
+                    onChange={(e) => setSiswaModal({ ...siswaModal, kelas: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Ruang
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Contoh: R-01"
+                    value={siswaModal.ruang || ''}
+                    onChange={(e) => setSiswaModal({ ...siswaModal, ruang: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
+                  />
+                </div>
               </div>
+            </div>
+
+            {/* Footer */}
+            <div className="border-t border-slate-100 bg-slate-50/60 px-6 py-4 flex justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setSiswaModal(null)}
+                className="px-4 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-sm font-semibold transition-colors cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2 rounded-lg bg-[#1e3a5f] hover:bg-[#162d4a] text-white text-sm font-semibold shadow-xs transition-colors cursor-pointer"
+              >
+                Simpan Data
+              </button>
             </div>
           </form>
         </div>
@@ -2007,7 +2091,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
 
       {guruModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs"
           onClick={() => setGuruModal(null)}
         >
           <form
@@ -2018,69 +2102,108 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
               refreshAll();
             }}
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200"
+            className="bg-white rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl border border-slate-200"
           >
-            <div className="h-1.5 w-full bg-gradient-to-r from-blue-950 via-blue-700 to-indigo-600" />
-            <div className="p-6 space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-black text-blue-950">Data Guru</h3>
-                <button
-                  type="button"
-                  onClick={() => setGuruModal(null)}
-                  className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+            {/* Header */}
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 border border-blue-100 flex items-center justify-center shrink-0">
+                  <GraduationCap className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-lg font-bold text-slate-800 leading-tight">
+                    {guruModal.id ? 'Edit Data Guru' : 'Tambah Data Guru'}
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Lengkapi akun pengajar dan mata pelajaran yang diampu
+                  </p>
+                </div>
               </div>
-              <input
-                type="text"
-                required
-                placeholder="Username"
-                value={guruModal.username || ''}
-                onChange={(e) => setGuruModal({ ...guruModal, username: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
-              />
-              <input
-                type="text"
-                required
-                placeholder="Password"
-                value={guruModal.password || ''}
-                onChange={(e) => setGuruModal({ ...guruModal, password: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
-              />
-              <input
-                type="text"
-                required
-                placeholder="Nama Lengkap"
-                value={guruModal.nama || ''}
-                onChange={(e) => setGuruModal({ ...guruModal, nama: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
-              />
-              <input
-                type="text"
-                required
-                placeholder="Mata Pelajaran (pisahkan koma jika >1)"
-                value={guruModal.mata_pelajaran || ''}
-                onChange={(e) =>
-                  setGuruModal({ ...guruModal, mata_pelajaran: e.target.value })
-                }
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
-              />
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setGuruModal(null)}
-                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-900 to-indigo-700 text-white text-sm font-bold shadow-sm cursor-pointer"
-                >
-                  Simpan
-                </button>
+              <button
+                type="button"
+                onClick={() => setGuruModal(null)}
+                aria-label="Tutup modal"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="px-6 py-5 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Username
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Contoh: guru_mtk"
+                    value={guruModal.username || ''}
+                    onChange={(e) => setGuruModal({ ...guruModal, username: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Password
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Masukkan password"
+                    value={guruModal.password || ''}
+                    onChange={(e) => setGuruModal({ ...guruModal, password: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
+                  />
+                </div>
               </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Nama Lengkap
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Masukkan nama lengkap guru"
+                  value={guruModal.nama || ''}
+                  onChange={(e) => setGuruModal({ ...guruModal, nama: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Mata Pelajaran
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Pisahkan dengan koma jika lebih dari 1"
+                  value={guruModal.mata_pelajaran || ''}
+                  onChange={(e) =>
+                    setGuruModal({ ...guruModal, mata_pelajaran: e.target.value })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
+                />
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="border-t border-slate-100 bg-slate-50/60 px-6 py-4 flex justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setGuruModal(null)}
+                className="px-4 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-sm font-semibold transition-colors cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2 rounded-lg bg-[#1e3a5f] hover:bg-[#162d4a] text-white text-sm font-semibold shadow-xs transition-colors cursor-pointer"
+              >
+                Simpan Data
+              </button>
             </div>
           </form>
         </div>
