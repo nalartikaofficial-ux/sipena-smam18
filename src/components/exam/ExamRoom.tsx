@@ -30,6 +30,7 @@ import {
 } from '@/lib/exam-service';
 import { ExamWatermark } from './ExamWatermark';
 import { QuestionRenderer } from './QuestionRenderer';
+import { getErrorMessage } from '@/lib/supabase';
 
 interface ExamRoomProps {
   settings: AppSettings;
@@ -223,9 +224,7 @@ export function ExamRoom({
         setSubmitting(false);
         setSubmitStatus('error');
         setSubmitErrorMsg(
-          err instanceof Error
-            ? err.message
-            : 'Koneksi terputus atau server belum merespons.'
+          getErrorMessage(err) || 'Koneksi terputus atau server belum merespons.'
         );
         setConfirmModalOpen(true);
       }

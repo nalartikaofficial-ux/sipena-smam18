@@ -1,4 +1,11 @@
-import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY, normalizeDriveImageUrl, formatWibTimestamp } from './supabase';
+import {
+  supabase,
+  SUPABASE_URL,
+  SUPABASE_ANON_KEY,
+  normalizeDriveImageUrl,
+  formatWibTimestamp,
+  getErrorMessage,
+} from './supabase';
 import type {
   AppSettings,
   ButirSoal,
@@ -111,7 +118,7 @@ export async function authenticateStudent(
     .eq('kelas', cleanKelas)
     .limit(1);
 
-  if (sErr) throw sErr;
+  if (sErr) throw new Error(getErrorMessage(sErr));
   if (!students || !students.length) {
     return {
       success: false,
@@ -182,52 +189,117 @@ export async function authenticateStudent(
   };
 }
 
-function formatQuestionForExam(row: ButirSoal): ExamQuestion {
-  const qType = (row.jenis_soal || 'PG') as QuestionType;
-  const q: ExamQuestion = { ...row, jenis_soal: qType };
+interface RawButirSoalRow extends Partial<ButirSoal> {
+  tipe?: string;
+  gambar_soal?: string | null;
+  kunci?: string;
+  pernyataan_json?: unknown;
+  kategori_json?: unknown;
+}
+
+function parseJsonArray(raw: unknown): unknown[] {
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+function normalizeButirSoalRow(raw: RawButirSoalRow): ButirSoal {
+  const qType = (raw.jenis_soal || raw.tipe || 'PG') as QuestionType;
+  const kunciRaw =
+    raw.kunci_jawaban !== undefined && raw.kunci_jawaban !== null && raw.kunci_jawaban !== ''
+      ? String(raw.kunci_jawaban)
+      : raw.kunci !== undefined && raw.kunci !== null
+      ? String(raw.kunci)
+      : '';
+  const gambarRaw = raw.gambar_url || raw.gambar_soal || '';
+
+  return {
+    ...(raw as ButirSoal),
+    jenis_soal: qType,
+    kunci_jawaban: kunciRaw,
+    gambar_url: gambarRaw || '',
+    pertanyaan: raw.pertanyaan || '',
+    opsi_a: raw.opsi_a || '',
+    opsi_b: raw.opsi_b || '',
+    opsi_c: raw.opsi_c || '',
+    opsi_d: raw.opsi_d || '',
+    opsi_e: raw.opsi_e || '',
+  };
+}
+
+function formatQuestionForExam(row: RawButirSoalRow): ExamQuestion {
+  const normalized = normalizeButirSoalRow(row);
+  const qType = (normalized.jenis_soal || 'PG') as QuestionType;
+  const q: ExamQuestion = { ...normalized, jenis_soal: qType };
 
   if (qType === 'PG' || qType === 'PGK_MCMA') {
     const opts: { key: string; text: string }[] = [];
-    if (row.opsi_a) opts.push({ key: 'A', text: row.opsi_a });
-    if (row.opsi_b) opts.push({ key: 'B', text: row.opsi_b });
-    if (row.opsi_c) opts.push({ key: 'C', text: row.opsi_c });
-    if (row.opsi_d) opts.push({ key: 'D', text: row.opsi_d });
-    if (row.opsi_e) opts.push({ key: 'E', text: row.opsi_e });
+    if (normalized.opsi_a) opts.push({ key: 'A', text: normalized.opsi_a });
+    if (normalized.opsi_b) opts.push({ key: 'B', text: normalized.opsi_b });
+    if (normalized.opsi_c) opts.push({ key: 'C', text: normalized.opsi_c });
+    if (normalized.opsi_d) opts.push({ key: 'D', text: normalized.opsi_d });
+    if (normalized.opsi_e) opts.push({ key: 'E', text: normalized.opsi_e });
     q.shuffledOptions = opts;
   } else if (qType === 'PGK_KATEGORI') {
-    try {
-      const parsed = JSON.parse(row.opsi_a || '[]');
-      if (Array.isArray(parsed)) {
-        q.kategoriStatements = parsed.map((item, idx) => ({
-          index: idx,
-          text: typeof item === 'string' ? item : item.pernyataan || '',
-        }));
-      }
-    } catch {
-      q.kategoriStatements = [];
+    const pernyataanArr = parseJsonArray(row.pernyataan_json);
+    if (pernyataanArr.length > 0) {
+      q.kategoriStatements = pernyataanArr.map((item, idx) => ({
+        index: idx,
+        text:
+          typeof item === 'string'
+            ? item
+            : String((item as { pernyataan?: unknown })?.pernyataan || ''),
+      }));
+    } else {
+      const legacy = parseJsonArray(normalized.opsi_a);
+      q.kategoriStatements = legacy.map((item, idx) => ({
+        index: idx,
+        text:
+          typeof item === 'string'
+            ? item
+            : String((item as { pernyataan?: unknown })?.pernyataan || ''),
+      }));
     }
   } else if (qType === 'PGK_MENJODOHKAN') {
-    try {
-      const parsed = JSON.parse(row.opsi_a || '[]');
-      if (Array.isArray(parsed)) {
-        q.menjodohkanLeft = parsed.map((p, idx) => ({
-          index: idx,
-          text: p.kiri || '',
-        }));
-        const rights = parsed.map((p, idx) => ({
-          index: idx,
-          text: p.kanan || '',
-        }));
-        // Shuffle right side options
-        for (let i = rights.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [rights[i], rights[j]] = [rights[j], rights[i]];
-        }
-        q.menjodohkanRight = rights;
+    const leftArr = parseJsonArray(row.pernyataan_json);
+    const rightArr = parseJsonArray(row.kategori_json);
+
+    if (leftArr.length > 0) {
+      q.menjodohkanLeft = leftArr.map((item, idx) => ({
+        index: idx,
+        text: typeof item === 'string' ? item : String((item as { kiri?: unknown })?.kiri || ''),
+      }));
+      const rights = rightArr.map((item, idx) => ({
+        index: idx,
+        text: typeof item === 'string' ? item : String((item as { kanan?: unknown })?.kanan || ''),
+      }));
+      for (let i = rights.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [rights[i], rights[j]] = [rights[j], rights[i]];
       }
-    } catch {
-      q.menjodohkanLeft = [];
-      q.menjodohkanRight = [];
+      q.menjodohkanRight = rights;
+    } else {
+      const legacy = parseJsonArray(normalized.opsi_a);
+      q.menjodohkanLeft = legacy.map((p, idx) => ({
+        index: idx,
+        text: String((p as { kiri?: unknown })?.kiri || ''),
+      }));
+      const rights = legacy.map((p, idx) => ({
+        index: idx,
+        text: String((p as { kanan?: unknown })?.kanan || ''),
+      }));
+      for (let i = rights.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [rights[i], rights[j]] = [rights[j], rights[i]];
+      }
+      q.menjodohkanRight = rights;
     }
   }
 
@@ -242,12 +314,13 @@ export async function getQuestionsForPackage(
     .from('butir_soal')
     .select('*')
     .eq('kode_soal', String(kodeSoal).trim())
-    .order('nomor_soal', { ascending: true })
     .order('id', { ascending: true });
 
-  if (error) throw error;
-  const rows = (data || []) as ButirSoal[];
-  return forExam ? rows.map(formatQuestionForExam) : rows;
+  if (error) {
+    throw new Error(getErrorMessage(error));
+  }
+  const rows = (data || []) as RawButirSoalRow[];
+  return forExam ? rows.map(formatQuestionForExam) : rows.map(normalizeButirSoalRow);
 }
 
 export async function validateToken(
@@ -268,7 +341,7 @@ export async function validateToken(
     .eq('mata_pelajaran', String(mapel).trim())
     .limit(1);
 
-  if (error) throw error;
+  if (error) throw new Error(getErrorMessage(error));
   if (!pkgs || !pkgs.length) {
     return { success: false, message: 'Paket soal tidak ditemukan.' };
   }
@@ -426,41 +499,81 @@ export async function submitTkaExam(
         totalPoints += 1;
       }
     } else if (qType === 'PGK_KATEGORI') {
-      const obj = typeof ans === 'object' && !Array.isArray(ans) ? ans : {};
+      const obj = (typeof ans === 'object' && !Array.isArray(ans) ? ans : {}) as Record<
+        string,
+        string
+      >;
       const keys = Object.keys(obj);
       if (keys.length > 0) answeredCount++;
       try {
-        const parsed = JSON.parse(item.opsi_a || '[]');
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          let correctSubs = 0;
-          parsed.forEach((p, idx) => {
-            const expectedVal = String(p.kunci || '').trim().toLowerCase();
-            const actualVal = String(obj[idx] || '').trim().toLowerCase();
-            if (expectedVal && actualVal === expectedVal) {
-              correctSubs++;
-            }
-          });
-          totalPoints += correctSubs / parsed.length;
+        // Real Supabase schema stores kunci as JSON object {"0":"Benar","1":"Salah",...}
+        const kunciObj = kunci.startsWith('{') ? JSON.parse(kunci) : null;
+        if (kunciObj && typeof kunciObj === 'object' && !Array.isArray(kunciObj)) {
+          const expectedKeys = Object.keys(kunciObj);
+          if (expectedKeys.length > 0) {
+            let correctSubs = 0;
+            expectedKeys.forEach((k) => {
+              const expectedVal = String(kunciObj[k] || '').trim().toLowerCase();
+              const actualVal = String(obj[k] || '').trim().toLowerCase();
+              if (expectedVal && actualVal === expectedVal) {
+                correctSubs++;
+              }
+            });
+            totalPoints += correctSubs / expectedKeys.length;
+          }
+        } else {
+          const parsed = JSON.parse(item.opsi_a || '[]');
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            let correctSubs = 0;
+            parsed.forEach((p, idx) => {
+              const expectedVal = String(p.kunci || '').trim().toLowerCase();
+              const actualVal = String(obj[idx] || '').trim().toLowerCase();
+              if (expectedVal && actualVal === expectedVal) {
+                correctSubs++;
+              }
+            });
+            totalPoints += correctSubs / parsed.length;
+          }
         }
       } catch {
         // ignore
       }
     } else if (qType === 'PGK_MENJODOHKAN') {
-      const obj = typeof ans === 'object' && !Array.isArray(ans) ? ans : {};
+      const obj = (typeof ans === 'object' && !Array.isArray(ans) ? ans : {}) as Record<
+        string,
+        string
+      >;
       const keys = Object.keys(obj);
       if (keys.length > 0) answeredCount++;
       try {
-        const parsed = JSON.parse(item.opsi_a || '[]');
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          let correctPairs = 0;
-          parsed.forEach((p, idx) => {
-            const expectedRight = String(p.kanan || '').trim();
-            const actualRight = String(obj[idx] || '').trim();
-            if (expectedRight && actualRight === expectedRight) {
-              correctPairs++;
-            }
-          });
-          totalPoints += correctPairs / parsed.length;
+        // Real Supabase schema stores kunci as JSON object {"0":"meter","1":"kilogram",...}
+        const kunciObj = kunci.startsWith('{') ? JSON.parse(kunci) : null;
+        if (kunciObj && typeof kunciObj === 'object' && !Array.isArray(kunciObj)) {
+          const expectedKeys = Object.keys(kunciObj);
+          if (expectedKeys.length > 0) {
+            let correctPairs = 0;
+            expectedKeys.forEach((k) => {
+              const expectedRight = String(kunciObj[k] || '').trim().toLowerCase();
+              const actualRight = String(obj[k] || '').trim().toLowerCase();
+              if (expectedRight && actualRight === expectedRight) {
+                correctPairs++;
+              }
+            });
+            totalPoints += correctPairs / expectedKeys.length;
+          }
+        } else {
+          const parsed = JSON.parse(item.opsi_a || '[]');
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            let correctPairs = 0;
+            parsed.forEach((p, idx) => {
+              const expectedRight = String(p.kanan || '').trim();
+              const actualRight = String(obj[idx] || '').trim();
+              if (expectedRight && actualRight === expectedRight) {
+                correctPairs++;
+              }
+            });
+            totalPoints += correctPairs / parsed.length;
+          }
         }
       } catch {
         // ignore
@@ -486,7 +599,7 @@ export async function submitTkaExam(
 
   if (insertError) {
     throw new Error(
-      insertError.message || 'Gagal menyimpan jawaban ke server Supabase.'
+      getErrorMessage(insertError) || 'Gagal menyimpan jawaban ke server Supabase.'
     );
   }
 

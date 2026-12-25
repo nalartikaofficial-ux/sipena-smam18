@@ -20,6 +20,21 @@ export function normalizeDriveImageUrl(url?: string | null): string {
   return cleanUrl;
 }
 
+export function getErrorMessage(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  if (typeof err === 'object' && err !== null && 'message' in err) {
+    return String((err as { message?: unknown }).message);
+  }
+  if (typeof err === 'object' && err !== null) {
+    try {
+      return JSON.stringify(err);
+    } catch {
+      return 'Terjadi kesalahan sistem.';
+    }
+  }
+  return String(err);
+}
+
 export function formatWibTimestamp(): string {
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, '0');

@@ -45,6 +45,7 @@ import {
 } from '@/lib/exam-service';
 import { ExamRoom } from '@/components/exam/ExamRoom';
 import { isExambroMode } from '@/lib/exambro';
+import { getErrorMessage } from '@/lib/supabase';
 
 type ViewState = 'landing' | 'login' | 'confirm' | 'exam' | 'finished';
 
@@ -313,7 +314,7 @@ export default function HomePage() {
     } catch (err) {
       setNotice({
         title: 'Kesalahan Jaringan',
-        message: err instanceof Error ? err.message : String(err),
+        message: getErrorMessage(err),
         danger: true,
       });
     } finally {
@@ -344,7 +345,7 @@ export default function HomePage() {
     } catch (err) {
       setNotice({
         title: 'Error',
-        message: err instanceof Error ? err.message : String(err),
+        message: getErrorMessage(err),
         danger: true,
       });
     } finally {
