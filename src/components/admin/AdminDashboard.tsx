@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Ban,
   BookOpen,
@@ -53,6 +53,7 @@ import {
   exportRekapNilaiExcel,
   type ExcelExportMode,
 } from '@/lib/excel-export';
+import { gradeExamSubmission } from '@/lib/grading';
 import { normalizeDriveImageUrl } from '@/lib/supabase';
 import { QuestionEditorModal } from './QuestionEditorModal';
 import { SupabaseHealthMonitor } from './SupabaseHealthMonitor';
@@ -96,6 +97,9 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
   }>({ open: false });
   const [previewSoal, setPreviewSoal] = useState<ButirSoal | null>(null);
   const [detailNilai, setDetailNilai] = useState<NilaiRow | null>(null);
+  const [detailQuestions, setDetailQuestions] = useState<ButirSoal[]>([]);
+  const [loadingDetailQuestions, setLoadingDetailQuestions] = useState(false);
+  const butirCacheRef = useRef<Record<string, ButirSoal[]>>({});
   const [siswaModal, setSiswaModal] = useState<Partial<SiswaRow> | null>(null);
   const [guruModal, setGuruModal] = useState<Partial<Guru> | null>(null);
 
@@ -222,11 +226,76 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
     e.target.value = '';
   };
 
+  const fetchQuestionsCached = useCallback(async (kodeSoal: string): Promise<ButirSoal[]> => {
+    const cleanKode = String(kodeSoal || '').trim();
+    if (!cleanKode) return [];
+    if (butirCacheRef.current[cleanKode]) {
+      return butirCacheRef.current[cleanKode];
+    }
+    const items = await loadButirSoal(cleanKode);
+    butirCacheRef.current[cleanKode] = items;
+    return items;
+  }, []);
+
+  const handleOpenDetailNilai = useCallback(
+    async (row: NilaiRow) => {
+      setDetailNilai(row);
+      const cleanKode = String(row.kode_soal || '').trim();
+      if (!cleanKode) {
+        setDetailQuestions([]);
+        return;
+      }
+      if (butirCacheRef.current[cleanKode]) {
+        setDetailQuestions(butirCacheRef.current[cleanKode]);
+        return;
+      }
+      setLoadingDetailQuestions(true);
+      setDetailQuestions([]);
+      try {
+        const items = await fetchQuestionsCached(cleanKode);
+        setDetailQuestions(items);
+      } catch (err) {
+        console.error('[AdminDashboard] Gagal memuat butir_soal untuk detail:', err);
+        setDetailQuestions([]);
+      } finally {
+        setLoadingDetailQuestions(false);
+      }
+    },
+    [fetchQuestionsCached]
+  );
+
+  const gradedDetail = useMemo(() => {
+    if (!detailNilai || detailQuestions.length === 0) return null;
+    return gradeExamSubmission(
+      detailNilai.detail_jawaban_json || detailNilai.jawaban_siswa,
+      detailQuestions
+    );
+  }, [detailNilai, detailQuestions]);
+
   const handleExportExcel = async (mode: ExcelExportMode) => {
     setExportMenuOpen(false);
     if (filteredNilai.length === 0) return;
     setExportingExcel(true);
     try {
+      const uniqueKodes = Array.from(
+        new Set(
+          filteredNilai
+            .map((r) => String(r.kode_soal || '').trim())
+            .filter(Boolean)
+        )
+      );
+      const questionsByKode: Record<string, ButirSoal[]> = {};
+      await Promise.all(
+        uniqueKodes.map(async (kode) => {
+          try {
+            questionsByKode[kode] = await fetchQuestionsCached(kode);
+          } catch (err) {
+            console.error(`[AdminDashboard] Gagal memuat butir_soal (${kode}):`, err);
+            questionsByKode[kode] = [];
+          }
+        })
+      );
+
       const fileName = buildRekapExcelFileName(
         {
           tingkat: filterTingkat,
@@ -236,7 +305,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
         },
         mode
       );
-      await exportRekapNilaiExcel(filteredNilai, fileName, mode);
+      await exportRekapNilaiExcel(filteredNilai, fileName, mode, questionsByKode);
     } finally {
       setExportingExcel(false);
     }
@@ -1288,7 +1357,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                             <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
                               <button
                                 type="button"
-                                onClick={() => setDetailNilai(n)}
+                                onClick={() => handleOpenDetailNilai(n)}
                                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-blue-50 hover:text-blue-800 hover:border-blue-200 text-xs font-semibold transition-colors cursor-pointer"
                                 title="Lihat Detail Jawaban"
                               >
@@ -2366,131 +2435,135 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
           onClick={() => setDetailNilai(null)}
         >
           <div
-            className="bg-white rounded-3xl w-full max-w-2xl max-h-[85vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden"
+            className="bg-white rounded-2xl w-full max-w-3xl max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3 bg-slate-50/80">
-              <div className="min-w-0">
-                <h3 className="text-base sm:text-lg font-black text-blue-950 truncate">
-                  Detail Jawaban Peserta
-                </h3>
-                <p className="text-xs text-slate-500 truncate mt-0.5">
-                  {detailNilai.nama_lengkap} &bull; {detailNilai.no_peserta} &bull;{' '}
-                  {detailNilai.kelas}
-                </p>
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 border border-blue-100 flex items-center justify-center shrink-0">
+                  <Eye className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-lg font-bold text-slate-800 truncate">
+                    Detail Jawaban Peserta
+                  </h3>
+                  <p className="text-xs text-slate-500 truncate mt-0.5">
+                    {detailNilai.nama_lengkap} &bull; {detailNilai.no_peserta} &bull;{' '}
+                    {detailNilai.kelas} &bull; {detailNilai.mata_pelajaran}
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setDetailNilai(null)}
                 aria-label="Tutup detail jawaban"
-                className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 cursor-pointer shrink-0"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="px-6 py-4 border-b border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-              <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-2.5">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Mapel
-                </p>
-                <p className="font-bold text-slate-800 mt-0.5 truncate">
-                  {detailNilai.mata_pelajaran}
-                </p>
-              </div>
-              <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-2.5">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Kode Soal
-                </p>
-                <p className="font-mono font-bold text-slate-800 mt-0.5 truncate">
-                  {detailNilai.kode_soal || '-'}
-                </p>
-              </div>
-              <div className="rounded-xl bg-blue-50 border border-blue-200/80 p-2.5">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-blue-600">
+            {/* Ringkasan Skor & Benar/Salah/Kosong */}
+            <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/70 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div className="rounded-xl bg-blue-50 border border-blue-200/80 p-3">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-blue-700">
                   Skor Akhir
                 </p>
-                <p className="font-black text-blue-950 text-sm mt-0.5 tabular-nums">
+                <p className="font-black text-[#1e3a5f] text-xl mt-0.5 tabular-nums">
                   {detailNilai.skor ?? detailNilai.nilai}
                 </p>
               </div>
-              <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-2.5">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Selesai
+              <div className="rounded-xl bg-emerald-50 border border-emerald-200/80 p-3">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                  Benar
                 </p>
-                <p className="font-semibold text-slate-700 mt-0.5 truncate">
-                  {detailNilai.waktu_selesai || '-'}
+                <p className="font-black text-emerald-800 text-xl mt-0.5 tabular-nums">
+                  {gradedDetail ? gradedDetail.benar : loadingDetailQuestions ? '...' : '-'}
+                </p>
+              </div>
+              <div className="rounded-xl bg-rose-50 border border-rose-200/80 p-3">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-rose-700">
+                  Salah
+                </p>
+                <p className="font-black text-rose-800 text-xl mt-0.5 tabular-nums">
+                  {gradedDetail ? gradedDetail.salah : loadingDetailQuestions ? '...' : '-'}
+                </p>
+              </div>
+              <div className="rounded-xl bg-slate-100 border border-slate-200 p-3">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600">
+                  Kosong
+                </p>
+                <p className="font-black text-slate-800 text-xl mt-0.5 tabular-nums">
+                  {gradedDetail ? gradedDetail.kosong : loadingDetailQuestions ? '...' : '-'}
                 </p>
               </div>
             </div>
 
             <div className="p-6 overflow-y-auto flex-1">
-              {(() => {
-                const raw = (
-                  detailNilai.detail_jawaban_json ||
-                  detailNilai.jawaban_siswa ||
-                  ''
-                ).trim();
-                if (!raw || raw === '{}' || raw === '[]') {
-                  return (
-                    <div className="py-10 text-center text-sm text-slate-400">
-                      Rincian jawaban (`detail_jawaban_json`) tidak tersedia untuk baris ini.
-                    </div>
-                  );
-                }
-                try {
-                  const parsed = JSON.parse(raw);
-                  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-                    const entries = Object.entries(parsed);
-                    return (
-                      <div className="rounded-2xl border border-slate-200 overflow-hidden">
-                        <table className="w-full text-left text-xs border-collapse">
-                          <thead>
-                            <tr className="bg-slate-100/90 text-slate-700 font-bold uppercase tracking-wider border-b border-slate-200">
-                              <th className="px-4 py-2.5 w-32">ID / No. Soal</th>
-                              <th className="px-4 py-2.5">Jawaban Peserta</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100">
-                            {entries.map(([key, val]) => (
-                              <tr key={key} className="hover:bg-slate-50/70">
-                                <td className="px-4 py-2 font-mono font-semibold text-slate-600">
-                                  {key}
-                                </td>
-                                <td className="px-4 py-2 font-medium text-slate-900 break-words">
-                                  {typeof val === 'string'
-                                    ? val
-                                    : Array.isArray(val)
-                                    ? val.join(', ')
-                                    : JSON.stringify(val)}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    );
-                  }
-                  return (
-                    <pre className="p-4 rounded-2xl bg-slate-900 text-slate-100 text-xs font-mono overflow-x-auto whitespace-pre-wrap">
-                      {JSON.stringify(parsed, null, 2)}
-                    </pre>
-                  );
-                } catch {
-                  return (
-                    <pre className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-slate-700 text-xs font-mono overflow-x-auto whitespace-pre-wrap">
-                      {raw}
-                    </pre>
-                  );
-                }
-              })()}
+              {loadingDetailQuestions ? (
+                <div className="py-12 text-center text-sm text-slate-500">
+                  Memuat rincian &amp; mencocokkan kunci jawaban...
+                </div>
+              ) : gradedDetail && gradedDetail.items.length > 0 ? (
+                <div className="rounded-xl border border-slate-200 overflow-hidden">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr className="bg-slate-100/90 text-slate-700 font-bold uppercase tracking-wider border-b border-slate-200">
+                        <th className="px-4 py-3 w-14 text-center">No</th>
+                        <th className="px-4 py-3">Jawaban Peserta</th>
+                        <th className="px-4 py-3">Kunci Jawaban</th>
+                        <th className="px-4 py-3 w-28 text-center">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {gradedDetail.items.map((item) => (
+                        <tr key={item.questionId} className="hover:bg-slate-50/70">
+                          <td className="px-4 py-2.5 text-center font-bold text-slate-700 tabular-nums">
+                            {item.no}
+                          </td>
+                          <td className="px-4 py-2.5 font-medium text-slate-900 break-words">
+                            {item.jawabanText}
+                          </td>
+                          <td className="px-4 py-2.5 font-medium text-slate-700 break-words">
+                            {item.kunciText}
+                          </td>
+                          <td className="px-4 py-2.5 text-center whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                                item.status === 'Benar'
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : item.status === 'Salah'
+                                  ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                  : 'bg-slate-100 text-slate-600 border-slate-200'
+                              }`}
+                            >
+                              {item.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="py-10 text-center text-sm text-slate-400">
+                  Kunci jawaban untuk paket soal{' '}
+                  <strong className="text-slate-600">
+                    {detailNilai.kode_soal || '-'}
+                  </strong>{' '}
+                  tidak ditemukan di database.
+                </div>
+              )}
             </div>
 
-            <div className="px-6 py-3.5 border-t border-slate-100 bg-slate-50/60 flex justify-end">
+            <div className="px-6 py-3.5 border-t border-slate-100 bg-slate-50/60 flex items-center justify-between gap-2">
+              <span className="text-[11px] text-slate-500">
+                Kode Soal: <span className="font-mono font-semibold">{detailNilai.kode_soal || '-'}</span> &bull; Selesai: {detailNilai.waktu_selesai || '-'}
+              </span>
               <button
                 type="button"
                 onClick={() => setDetailNilai(null)}
-                className="px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer"
+                className="px-5 py-2 rounded-lg bg-[#1e3a5f] hover:bg-[#162d4a] text-white text-xs font-semibold cursor-pointer"
               >
                 Tutup
               </button>

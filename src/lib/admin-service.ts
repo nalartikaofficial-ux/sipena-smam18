@@ -106,11 +106,27 @@ export async function loadButirSoal(kodeSoal: string): Promise<ButirSoal[]> {
   const { data, error } = await supabase
     .from('butir_soal')
     .select('*')
-    .eq('kode_soal', kodeSoal)
-    .order('nomor_soal', { ascending: true })
+    .eq('kode_soal', String(kodeSoal).trim())
     .order('id', { ascending: true });
   if (error) throw error;
-  return (data || []) as ButirSoal[];
+  return (data || []).map((row) => {
+    const r = row as Partial<ButirSoal> & {
+      tipe?: string;
+      gambar_soal?: string | null;
+      kunci?: string;
+    };
+    return {
+      ...(r as ButirSoal),
+      jenis_soal: (r.jenis_soal || r.tipe || 'PG') as ButirSoal['jenis_soal'],
+      kunci_jawaban:
+        r.kunci_jawaban !== undefined && r.kunci_jawaban !== null && r.kunci_jawaban !== ''
+          ? String(r.kunci_jawaban)
+          : r.kunci !== undefined && r.kunci !== null
+          ? String(r.kunci)
+          : '',
+      gambar_url: r.gambar_url || r.gambar_soal || '',
+    };
+  });
 }
 
 export async function saveButirSoal(item: Partial<ButirSoal>): Promise<void> {
