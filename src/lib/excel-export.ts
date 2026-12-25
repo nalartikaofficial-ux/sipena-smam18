@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs';
-import type { ButirSoal } from '@/types';
+import type { ButirSoal, PaketSoal } from '@/types';
 import type { NilaiRow } from './admin-service';
-import { gradeExamSubmission } from './grading';
+import { gradeExamSubmission, type QuestionKeyRow } from './grading';
 
 export type ExcelExportMode = 'filtered' | 'per_kelas' | 'per_mapel';
 
@@ -304,4 +304,178 @@ export async function exportRekapNilaiExcel(
   a.download = fileName;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+export async function exportFullArchiveExcel(
+  nilais: NilaiRow[],
+  pakets: PaketSoal[],
+  butirs: Record<string, unknown>[]
+): Promise<string> {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'SIPENA SMA Muhammadiyah 18 Jakarta';
+  wb.created = new Date();
+
+  const today = new Date();
+  const yyyy = today.getFullYear();
+  const mm = String(today.getMonth() + 1).padStart(2, '0');
+  const dd = String(today.getDate()).padStart(2, '0');
+  const fileName = `Arsip_Lengkap_SIPENA_${yyyy}-${mm}-${dd}.xlsx`;
+
+  // Group butir_soal by kode_soal for Benar / Salah / Kosong calculation
+  const questionsByKode: Record<string, QuestionKeyRow[]> = {};
+  butirs.forEach((b) => {
+    const kode = String(b.kode_soal || '').trim();
+    if (!kode) return;
+    if (!questionsByKode[kode]) questionsByKode[kode] = [];
+    questionsByKode[kode].push(b as QuestionKeyRow);
+  });
+
+  // Sheet 1: Rekap_Nilai
+  const wsNilai = wb.addWorksheet('Rekap_Nilai');
+  wsNilai.columns = [
+    { header: 'No', key: 'no', width: 6 },
+    { header: 'ID', key: 'id', width: 10 },
+    { header: 'NISN / No. Peserta', key: 'no_peserta', width: 18 },
+    { header: 'Nama Lengkap', key: 'nama_siswa', width: 30 },
+    { header: 'Kelas', key: 'kelas', width: 12 },
+    { header: 'Ruang', key: 'ruang', width: 10 },
+    { header: 'Mata Pelajaran', key: 'mata_pelajaran', width: 24 },
+    { header: 'Kode Soal', key: 'kode_soal', width: 16 },
+    { header: 'Benar', key: 'benar', width: 9 },
+    { header: 'Salah', key: 'salah', width: 9 },
+    { header: 'Kosong', key: 'kosong', width: 9 },
+    { header: 'Nilai / Skor', key: 'skor', width: 13 },
+    { header: 'Waktu Selesai', key: 'waktu_selesai', width: 22 },
+    { header: 'Detail Jawaban (JSON)', key: 'detail_jawaban_json', width: 55 },
+  ];
+  wsNilai.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+  wsNilai.getRow(1).fill = {
+    type: 'pattern',
+    pattern: 'solid',
+    fgColor: { argb: 'FF1E3A5F' },
+  };
+  nilais.forEach((r, idx) => {
+    const qList = questionsByKode[String(r.kode_soal || '').trim()];
+    const graded =
+      qList && qList.length > 0
+        ? gradeExamSubmission(r.detail_jawaban_json || r.jawaban_siswa, qList)
+        : null;
+    wsNilai.addRow({
+      no: idx + 1,
+      id: r.id,
+      no_peserta: r.no_peserta || '-',
+      nama_siswa: getStudentName(r),
+      kelas: r.kelas || '-',
+      ruang: r.ruang || '-',
+      mata_pelajaran: r.mata_pelajaran || '-',
+      kode_soal: r.kode_soal || '-',
+      benar: graded ? graded.benar : '-',
+      salah: graded ? graded.salah : '-',
+      kosong: graded ? graded.kosong : '-',
+      skor: getNumericScore(r),
+      waktu_selesai: r.waktu_selesai || '-',
+      detail_jawaban_json: r.detail_jawaban_json || r.jawaban_siswa || '',
+    });
+  });
+  wsNilai.views = [{ state: 'frozen', ySplit: 1 }];
+
+  // Sheet 2: Paket_Soal
+  const wsPaket = wb.addWorksheet('Paket_Soal');
+  wsPaket.columns = [
+    { header: 'ID', key: 'id', width: 10 },
+    { header: 'Kode Soal', key: 'kode_soal', width: 20 },
+    { header: 'Tingkat', key: 'tingkat', width: 10 },
+    { header: 'Mata Pelajaran', key: 'mata_pelajaran', width: 26 },
+    { header: 'Token', key: 'token', width: 14 },
+    { header: 'Waktu (Menit)', key: 'waktu_menit', width: 14 },
+    { header: 'Waktu Mulai', key: 'waktu_mulai', width: 22 },
+    { header: 'Waktu Selesai', key: 'waktu_selesai', width: 22 },
+    { header: 'Acak Soal', key: 'acak_soal', width: 12 },
+  ];
+  wsPaket.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+  wsPaket.getRow(1).fill = {
+    type: 'pattern',
+    pattern: 'solid',
+    fgColor: { argb: 'FF0F766E' },
+  };
+  pakets.forEach((p) => {
+    const pr = p as PaketSoal & {
+      waktu_mulai?: string;
+      waktu_selesai?: string;
+      acak_soal?: string;
+    };
+    wsPaket.addRow({
+      id: pr.id ?? '',
+      kode_soal: pr.kode_soal ?? '',
+      tingkat: pr.tingkat ?? '',
+      mata_pelajaran: pr.mata_pelajaran ?? '',
+      token: pr.token ?? '',
+      waktu_menit: pr.waktu_menit ?? 60,
+      waktu_mulai: pr.waktu_mulai ?? '',
+      waktu_selesai: pr.waktu_selesai ?? '',
+      acak_soal: pr.acak_soal ?? 'Ya',
+    });
+  });
+  wsPaket.views = [{ state: 'frozen', ySplit: 1 }];
+
+  // Sheet 3: Butir_Soal
+  const wsButir = wb.addWorksheet('Butir_Soal');
+  wsButir.columns = [
+    { header: 'ID', key: 'id', width: 10 },
+    { header: 'Kode Soal', key: 'kode_soal', width: 18 },
+    { header: 'Tipe', key: 'tipe', width: 18 },
+    { header: 'Pertanyaan', key: 'pertanyaan', width: 48 },
+    { header: 'Gambar Soal', key: 'gambar_soal', width: 32 },
+    { header: 'Opsi A', key: 'opsi_a', width: 28 },
+    { header: 'Opsi B', key: 'opsi_b', width: 28 },
+    { header: 'Opsi C', key: 'opsi_c', width: 28 },
+    { header: 'Opsi D', key: 'opsi_d', width: 28 },
+    { header: 'Opsi E', key: 'opsi_e', width: 28 },
+    { header: 'Kunci', key: 'kunci', width: 28 },
+    { header: 'Pernyataan (JSON)', key: 'pernyataan_json', width: 40 },
+    { header: 'Kategori (JSON)', key: 'kategori_json', width: 32 },
+  ];
+  wsButir.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+  wsButir.getRow(1).fill = {
+    type: 'pattern',
+    pattern: 'solid',
+    fgColor: { argb: 'FF4338CA' },
+  };
+  butirs.forEach((b) => {
+    const toText = (val: unknown) =>
+      val === null || val === undefined
+        ? ''
+        : typeof val === 'string'
+        ? val
+        : JSON.stringify(val);
+    wsButir.addRow({
+      id: toText(b.id),
+      kode_soal: toText(b.kode_soal),
+      tipe: toText(b.tipe ?? b.jenis_soal),
+      pertanyaan: toText(b.pertanyaan),
+      gambar_soal: toText(b.gambar_soal ?? b.gambar_url),
+      opsi_a: toText(b.opsi_a),
+      opsi_b: toText(b.opsi_b),
+      opsi_c: toText(b.opsi_c),
+      opsi_d: toText(b.opsi_d),
+      opsi_e: toText(b.opsi_e),
+      kunci: toText(b.kunci ?? b.kunci_jawaban),
+      pernyataan_json: toText(b.pernyataan_json),
+      kategori_json: toText(b.kategori_json),
+    });
+  });
+  wsButir.views = [{ state: 'frozen', ySplit: 1 }];
+
+  const buffer = await wb.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  URL.revokeObjectURL(url);
+
+  return fileName;
 }

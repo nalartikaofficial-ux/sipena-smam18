@@ -2,12 +2,15 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
+  Archive,
   Ban,
   BookOpen,
   CheckCircle,
   ChevronDown,
   Download,
   Edit3,
+  ExternalLink,
   Eye,
   FileSpreadsheet,
   GraduationCap,
@@ -33,11 +36,13 @@ import {
   deleteNilai,
   deletePaketSoal,
   deleteSiswa,
+  loadAllButirSoal,
   loadButirSoal,
   loadGuru,
   loadNilai,
   loadPaketSoal,
   loadSiswa,
+  purgeAllNilai,
   saveAppSettings,
   saveButirSoal,
   saveGuru,
@@ -50,6 +55,7 @@ import {
 import { getAppSettings } from '@/lib/exam-service';
 import {
   buildRekapExcelFileName,
+  exportFullArchiveExcel,
   exportRekapNilaiExcel,
   type ExcelExportMode,
 } from '@/lib/excel-export';
@@ -75,6 +81,12 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [exportingExcel, setExportingExcel] = useState(false);
+  const [archivingAll, setArchivingAll] = useState(false);
+  const [archiveNotice, setArchiveNotice] = useState<string>('');
+  const [purgeModalOpen, setPurgeModalOpen] = useState(false);
+  const [purgeConfirmedArchive, setPurgeConfirmedArchive] = useState(false);
+  const [purgeConfirmText, setPurgeConfirmText] = useState('');
+  const [purgingNilai, setPurgingNilai] = useState(false);
 
   // Data states
   const [paketList, setPaketList] = useState<PaketSoal[]>([]);
@@ -1983,6 +1995,167 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                   </div>
               </form>
               </div>
+
+              {/* Arsip & Pembersihan Database (Hanya Admin) */}
+              {staff.role === 'admin' && (
+                <section className="space-y-4">
+                  <div>
+                    <h2 className="text-base sm:text-lg font-black text-[#1e3a5f]">
+                      Arsip &amp; Pembersihan Database
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Simpan cadangan lengkap antar periode ujian ke Google Drive, lalu bersihkan tabel jawaban agar Supabase tetap ringan.
+                    </p>
+                  </div>
+
+                  {archiveNotice && (
+                    <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs font-semibold text-emerald-800 flex items-center justify-between gap-3">
+                      <span>{archiveNotice}</span>
+                      <button
+                        type="button"
+                        onClick={() => setArchiveNotice('')}
+                        className="text-emerald-600 hover:text-emerald-900 cursor-pointer"
+                        aria-label="Tutup pesan"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                    {/* Kartu 1: Arsip ke Google Drive */}
+                    <div className="bg-white rounded-3xl border border-slate-200/80 border-t-4 border-t-[#1e3a5f] p-6 shadow-sm flex flex-col justify-between gap-5">
+                      <div className="space-y-3">
+                        <div className="flex items-start gap-3">
+                          <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#1e3a5f] border border-blue-100 flex items-center justify-center shrink-0">
+                            <Archive className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <h3 className="text-sm sm:text-base font-bold text-slate-900">
+                              Arsip ke Google Drive
+                            </h3>
+                            <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                              Unduh seluruh data <strong>nilai</strong> (lengkap Benar/Salah/Kosong),{' '}
+                              <strong>paket_soal</strong>, dan <strong>butir_soal</strong> ke dalam 1 file Excel multi-sheet.
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3 text-[11px] text-slate-600 space-y-1">
+                          <p>
+                            • <strong>Sheet 1:</strong> Rekap_Nilai ({nilaiList.length.toLocaleString('id-ID')} baris)
+                          </p>
+                          <p>
+                            • <strong>Sheet 2:</strong> Paket_Soal ({paketList.length.toLocaleString('id-ID')} paket)
+                          </p>
+                          <p>
+                            • <strong>Sheet 3:</strong> Butir_Soal (seluruh bank soal di Supabase)
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="space-y-3">
+                        <button
+                          type="button"
+                          disabled={archivingAll}
+                          onClick={async () => {
+                            setArchivingAll(true);
+                            setArchiveNotice('');
+                            try {
+                              const [allNilai, allPaket, allButir] = await Promise.all([
+                                loadNilai(),
+                                loadPaketSoal(),
+                                loadAllButirSoal(),
+                              ]);
+                              const fileName = await exportFullArchiveExcel(
+                                allNilai,
+                                allPaket,
+                                allButir
+                              );
+                              setArchiveNotice(
+                                `Arsip berhasil diunduh: ${fileName} (${allNilai.length.toLocaleString('id-ID')} nilai, ${allPaket.length} paket, ${allButir.length.toLocaleString('id-ID')} butir soal).`
+                              );
+                            } catch (err) {
+                              console.error('[AdminDashboard] Gagal membuat arsip:', err);
+                              alert(
+                                'Gagal mengunduh arsip lengkap: ' +
+                                  (err instanceof Error ? err.message : String(err))
+                              );
+                            } finally {
+                              setArchivingAll(false);
+                            }
+                          }}
+                          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#1e3a5f] hover:bg-[#162d4a] disabled:opacity-60 text-white text-xs sm:text-sm font-bold shadow-xs transition-colors cursor-pointer"
+                        >
+                          <Archive className="w-4 h-4 shrink-0" />
+                          <span>
+                            {archivingAll
+                              ? 'Menyiapkan Arsip Lengkap...'
+                              : 'Arsipkan Semua Soal & Jawaban'}
+                          </span>
+                        </button>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                          <span>Setelah terunduh, unggah file ke folder arsip sekolah:</span>
+                          <a
+                            href="https://drive.google.com"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 font-bold text-blue-700 hover:text-blue-900 hover:underline"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                            <span>Buka Google Drive</span>
+                          </a>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Kartu 2: Bersihkan Data Jawaban Siswa */}
+                    <div className="bg-rose-50/60 rounded-3xl border border-rose-200 border-t-4 border-t-rose-600 p-6 shadow-sm flex flex-col justify-between gap-5">
+                      <div className="space-y-3">
+                        <div className="flex items-start gap-3">
+                          <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 border border-rose-200 flex items-center justify-center shrink-0">
+                            <AlertTriangle className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <h3 className="text-sm sm:text-base font-bold text-rose-900">
+                              Bersihkan Data Jawaban Siswa
+                            </h3>
+                            <p className="text-xs text-rose-800/85 mt-0.5 leading-relaxed">
+                              Tindakan ini <strong>hanya menghapus seluruh data jawaban pada tabel <code>nilai</code></strong> di Supabase untuk mengosongkan ruang penyimpanan periode baru.
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="rounded-xl bg-white/80 border border-rose-200/80 p-3 text-[11px] text-slate-700 space-y-1">
+                          <p className="font-bold text-emerald-700">
+                            Tetap aman &amp; tidak tersentuh:
+                          </p>
+                          <p>
+                            Data <strong>siswa</strong>, <strong>guru</strong>, <strong>paket_soal</strong>, dan <strong>butir_soal</strong> tidak akan dihapus.
+                          </p>
+                        </div>
+                      </div>
+
+                      <div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPurgeConfirmedArchive(false);
+                            setPurgeConfirmText('');
+                            setPurgeModalOpen(true);
+                          }}
+                          disabled={nilaiList.length === 0}
+                          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs sm:text-sm font-bold shadow-xs transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4 shrink-0" />
+                          <span>Hapus Semua Data Jawaban</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+              )}
             </div>
           )}
         </main>
@@ -2607,6 +2780,118 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                 className="px-5 py-2 rounded-lg bg-[#1e3a5f] hover:bg-[#162d4a] text-white text-xs font-semibold cursor-pointer"
               >
                 Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Modal Konfirmasi Ketat: Hapus Semua Data Jawaban */}
+      {purgeModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => !purgingNilai && setPurgeModalOpen(false)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center shrink-0">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-slate-800 leading-tight">
+                    Konfirmasi Hapus Jawaban
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Tindakan permanen pada tabel nilai
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={purgingNilai}
+                onClick={() => setPurgeModalOpen(false)}
+                aria-label="Tutup modal"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="px-6 py-5 space-y-4">
+              <div className="rounded-xl bg-rose-50 border border-rose-200 p-3.5 text-xs text-rose-800 leading-relaxed">
+                Anda akan menghapus <strong>{nilaiList.length.toLocaleString('id-ID')} baris</strong> dari tabel <code>nilai</code> di Supabase. Data <strong>siswa</strong>, <strong>guru</strong>, <strong>paket_soal</strong>, dan <strong>butir_soal</strong> tetap aman.
+              </div>
+
+              <label className="flex items-start gap-2.5 text-xs text-slate-700 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={purgeConfirmedArchive}
+                  onChange={(e) => setPurgeConfirmedArchive(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500"
+                />
+                <span>
+                  Saya sudah mengunduh dan menyimpan arsip ke Google Drive
+                </span>
+              </label>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Ketik <code className="font-mono font-bold text-rose-700">HAPUS NILAI</code> untuk melanjutkan
+                </label>
+                <input
+                  type="text"
+                  value={purgeConfirmText}
+                  onChange={(e) => setPurgeConfirmText(e.target.value)}
+                  placeholder="HAPUS NILAI"
+                  autoComplete="off"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
+                />
+              </div>
+            </div>
+
+            <div className="border-t border-slate-100 bg-slate-50/60 px-6 py-4 flex justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={purgingNilai}
+                onClick={() => setPurgeModalOpen(false)}
+                className="px-4 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-sm font-semibold cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={
+                  purgingNilai ||
+                  !purgeConfirmedArchive ||
+                  purgeConfirmText !== 'HAPUS NILAI'
+                }
+                onClick={async () => {
+                  setPurgingNilai(true);
+                  try {
+                    await purgeAllNilai();
+                    setPurgeModalOpen(false);
+                    setPurgeConfirmedArchive(false);
+                    setPurgeConfirmText('');
+                    setArchiveNotice(
+                      'Seluruh data jawaban pada tabel nilai berhasil dihapus. Data siswa, guru, dan bank soal tetap aman.'
+                    );
+                    await refreshAll();
+                  } catch (err) {
+                    console.error('[AdminDashboard] Gagal menghapus tabel nilai:', err);
+                    alert(
+                      'Gagal menghapus data jawaban: ' +
+                        (err instanceof Error ? err.message : String(err))
+                    );
+                  } finally {
+                    setPurgingNilai(false);
+                  }
+                }}
+                className="px-5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold shadow-xs cursor-pointer"
+              >
+                {purgingNilai ? 'Menghapus...' : 'Konfirmasi Hapus'}
               </button>
             </div>
           </div>

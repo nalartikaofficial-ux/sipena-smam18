@@ -306,6 +306,34 @@ export async function deleteNilai(id: number | string): Promise<void> {
   if (error) throw error;
 }
 
+export async function purgeAllNilai(): Promise<void> {
+  const { error } = await supabase.from('nilai').delete().not('id', 'is', null);
+  if (error) throw error;
+}
+
+export async function loadAllButirSoal(): Promise<Record<string, unknown>[]> {
+  const pageSize = 1000;
+  let from = 0;
+  const allRows: Record<string, unknown>[] = [];
+
+  while (true) {
+    const { data, error } = await supabase
+      .from('butir_soal')
+      .select('*')
+      .order('id', { ascending: true })
+      .range(from, from + pageSize - 1);
+
+    if (error) throw error;
+    if (!data || data.length === 0) break;
+
+    allRows.push(...data);
+    if (data.length < pageSize) break;
+    from += pageSize;
+  }
+
+  return allRows;
+}
+
 // --- GURU ---
 export async function loadGuru(): Promise<Guru[]> {
   const { data, error } = await supabase
