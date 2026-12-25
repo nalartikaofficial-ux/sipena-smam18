@@ -5,7 +5,7 @@ import { ExambroToolbar } from '@/components/ExambroToolbar';
 const SCHOOL_LOGO_URL = '/sipena-logo.jpeg';
 
 export const metadata: Metadata = {
-  title: 'SIPENA - Sistem Penilaian Akademik CBT Online',
+  title: 'SIPENA — SMA Muhammadiyah 18 Jakarta',
   description: 'Aplikasi Ujian Berbasis Komputer SMA Muhammadiyah 18 Jakarta',
   icons: {
     icon: SCHOOL_LOGO_URL,

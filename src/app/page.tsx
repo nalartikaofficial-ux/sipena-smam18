@@ -478,13 +478,13 @@ export default function HomePage() {
               <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
                 {/* Kolom Kiri */}
                 <div className="lg:col-span-6 space-y-4">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 text-white text-[10px] sm:text-[11px] font-bold tracking-wider uppercase shadow-sm">
-                    <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#1e3a5f] text-white text-[10px] sm:text-[11px] font-bold tracking-wider uppercase shadow-sm">
+                    <span className="w-1.5 h-1.5 rounded-full bg-sky-300 animate-pulse" />
                     SISTEM PENILAIAN AKADEMIK CBT ONLINE
                   </div>
 
                   <div className="space-y-3">
-                    <h1 className="text-3xl md:text-4xl lg:text-5xl font-black text-blue-950 tracking-tight leading-[1.08]">
+                    <h1 className="text-3xl md:text-4xl lg:text-5xl font-black text-[#1e3a5f] tracking-tight leading-[1.08]">
                       SIPENA SMAM 18
                     </h1>
                     <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-xl">
@@ -502,7 +502,7 @@ export default function HomePage() {
                     <button
                       type="button"
                       onClick={() => setView('login')}
-                      className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm shadow-md shadow-blue-700/20 transition-all cursor-pointer"
+                      className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#1e3a5f] hover:bg-[#162d4a] text-white font-bold text-sm shadow-md shadow-[#1e3a5f]/20 transition-all cursor-pointer"
                     >
                       <PlayCircle className="w-4 h-4" />
                       <span>Mulai Ujian</span>
@@ -723,7 +723,7 @@ export default function HomePage() {
                     </div>
 
                     {/* Status Bar Bawah Kartu */}
-                    <div className="px-3.5 py-2 bg-slate-900 text-slate-200 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono">
+                    <div className="px-3.5 py-2 bg-[#1e3a5f] text-slate-100 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono">
                       <div className="flex items-center gap-3 flex-wrap">
                         <span className="inline-flex items-center gap-1.5">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
@@ -929,10 +929,10 @@ export default function HomePage() {
                 </div>
 
                 <div className="text-center mb-4">
-                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-900 to-indigo-700 text-white flex items-center justify-center mx-auto mb-2.5 shadow-md shadow-blue-900/20">
+                  <div className="w-11 h-11 rounded-xl bg-[#1e3a5f] text-white flex items-center justify-center mx-auto mb-2.5 shadow-md shadow-[#1e3a5f]/20">
                     <BookOpen className="w-5 h-5" />
                   </div>
-                  <h2 className="text-xl sm:text-2xl font-black text-blue-950 tracking-tight leading-tight">
+                  <h2 className="text-xl sm:text-2xl font-black text-[#1e3a5f] tracking-tight leading-tight">
                     Login Peserta Ujian
                   </h2>
                   <p className="text-xs text-slate-500 mt-1">
@@ -1044,7 +1044,7 @@ export default function HomePage() {
                   <button
                     type="submit"
                     disabled={loadingLogin}
-                    className="w-full mt-1.5 h-10 py-2.5 rounded-xl bg-gradient-to-r from-blue-800 to-indigo-700 hover:from-blue-900 hover:to-indigo-800 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md shadow-blue-800/20 transition-all disabled:opacity-60 cursor-pointer"
+                    className="w-full mt-1.5 h-10 py-2.5 rounded-xl bg-[#1e3a5f] hover:bg-[#162d4a] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md shadow-[#1e3a5f]/20 transition-all disabled:opacity-60 cursor-pointer"
                   >
                     <span>{loadingLogin ? 'Memverifikasi...' : 'Lanjut ke Konfirmasi Tes'}</span>
                     <ArrowRight className="w-4 h-4" />
@@ -1262,25 +1262,11 @@ export default function HomePage() {
       </main>
 
       {/* 3. Footer Resmi Sekolah */}
-      <footer className="bg-white border-t border-slate-200/90 py-5">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center sm:items-end justify-between gap-3 text-center sm:text-left">
-          <div className="space-y-0.5">
-            <p className="text-sm font-bold text-slate-900">
-              SIPENA &mdash; SMA Muhammadiyah 18 Jakarta
-            </p>
-            <p className="text-xs text-slate-500">
-              Jl. Panjang No. 19, Kebayoran Lama, Jakarta
-            </p>
-          </div>
-
-          <div className="space-y-0.5 sm:text-right">
-            <p className="text-xs font-medium text-slate-600">
-              &copy; 2026 SMA Muhammadiyah 18 Jakarta. All rights reserved.
-            </p>
-            <p className="text-[11px] text-slate-400">
-              Kompatibel untuk Android, iOS, Windows &amp; Mac
-            </p>
-          </div>
+      <footer className="bg-white border-t border-slate-200/90 py-4">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+          <p className="text-xs font-medium text-slate-600">
+            &copy; 2026 SIPENA &mdash; SMA Muhammadiyah 18 Jakarta. Jl. Panjang No. 19, Cipulir, Kebayoran Lama, Jakarta Selatan.
+          </p>
         </div>
       </footer>
 
