@@ -45,29 +45,31 @@ export function buildRekapExcelFileName(
 ): string {
   const parts: string[] = ['Rekap_Nilai'];
 
+  const tingkat = filters.tingkat ? sanitizeFilePart(filters.tingkat) : '';
   const mapel = filters.mapel ? sanitizeFilePart(filters.mapel) : '';
   const kelas = filters.kelas ? sanitizeFilePart(filters.kelas) : '';
-  const tingkat = filters.tingkat ? sanitizeFilePart(filters.tingkat) : '';
   const search = filters.search ? sanitizeFilePart(filters.search) : '';
 
-  if (mapel && kelas) {
-    parts.push(mapel, kelas);
-  } else if (kelas) {
-    parts.push('Kelas', kelas);
-  } else if (mapel) {
-    parts.push(mapel);
-  } else if (tingkat) {
-    parts.push('Tingkat', tingkat);
-  } else if (search) {
-    parts.push('Cari', search.slice(0, 20));
-  } else {
-    parts.push('SIPENA_Semua');
-  }
-
-  if (mode === 'per_kelas') {
-    parts.push('Per_Kelas');
-  } else if (mode === 'per_mapel') {
+  if (mode === 'per_mapel') {
+    if (tingkat) parts.push(tingkat);
+    if (kelas) parts.push(kelas);
+    if (!tingkat && !kelas && search) parts.push('Cari', search.slice(0, 20));
+    if (!tingkat && !kelas && !search) parts.push('SIPENA_Semua');
     parts.push('Per_Mapel');
+  } else if (mode === 'per_kelas') {
+    if (tingkat) parts.push(tingkat);
+    if (mapel) parts.push(mapel);
+    if (!tingkat && !mapel && search) parts.push('Cari', search.slice(0, 20));
+    if (!tingkat && !mapel && !search) parts.push('SIPENA_Semua');
+    parts.push('Per_Kelas');
+  } else {
+    if (tingkat) parts.push(tingkat);
+    if (mapel) parts.push(mapel);
+    if (kelas) parts.push(kelas);
+    if (!tingkat && !mapel && !kelas) {
+      if (search) parts.push('Cari', search.slice(0, 20));
+      else parts.push('SIPENA_Semua');
+    }
   }
 
   return `${parts.join('_')}.xlsx`;
@@ -287,12 +289,9 @@ export async function exportRekapNilaiExcel(
         });
     }
   } else {
-    // Default: Sesuai Filter Aktif (2 Sheet)
+    // Default: Unduh Sesuai Filter (1 Sheet rapi)
     const ws1 = wb.addWorksheet(sanitizeSheetName('Rekap Nilai', usedNames));
     populateRekapSheet(ws1, rows, 'FF1E40AF', questionsByKode);
-
-    const ws2 = wb.addWorksheet(sanitizeSheetName('Ringkasan Statistik', usedNames));
-    populateSummarySheet(ws2, rows);
   }
 
   const buffer = await wb.xlsx.writeBuffer();

@@ -274,12 +274,53 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
 
   const handleExportExcel = async (mode: ExcelExportMode) => {
     setExportMenuOpen(false);
-    if (filteredNilai.length === 0) return;
+    const q = searchQuery.trim().toLowerCase();
+
+    const rowsToExport =
+      mode === 'per_mapel'
+        ? nilaiList.filter((n) => {
+            if (!matchesTingkat(n.tingkat, n.kelas, filterTingkat)) return false;
+            if (!matchesExactCi(n.kelas, filterKelas)) return false;
+            if (
+              q &&
+              !(
+                (n.no_peserta || '').toLowerCase().includes(q) ||
+                (n.nama_lengkap || '').toLowerCase().includes(q) ||
+                (n.nama_siswa || '').toLowerCase().includes(q) ||
+                (n.kelas || '').toLowerCase().includes(q) ||
+                (n.mata_pelajaran || '').toLowerCase().includes(q)
+              )
+            ) {
+              return false;
+            }
+            return true;
+          })
+        : mode === 'per_kelas'
+        ? nilaiList.filter((n) => {
+            if (!matchesTingkat(n.tingkat, n.kelas, filterTingkat)) return false;
+            if (!matchesExactCi(n.mata_pelajaran, filterMapel)) return false;
+            if (
+              q &&
+              !(
+                (n.no_peserta || '').toLowerCase().includes(q) ||
+                (n.nama_lengkap || '').toLowerCase().includes(q) ||
+                (n.nama_siswa || '').toLowerCase().includes(q) ||
+                (n.kelas || '').toLowerCase().includes(q) ||
+                (n.mata_pelajaran || '').toLowerCase().includes(q)
+              )
+            ) {
+              return false;
+            }
+            return true;
+          })
+        : filteredNilai;
+
+    if (rowsToExport.length === 0) return;
     setExportingExcel(true);
     try {
       const uniqueKodes = Array.from(
         new Set(
-          filteredNilai
+          rowsToExport
             .map((r) => String(r.kode_soal || '').trim())
             .filter(Boolean)
         )
@@ -305,7 +346,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
         },
         mode
       );
-      await exportRekapNilaiExcel(filteredNilai, fileName, mode, questionsByKode);
+      await exportRekapNilaiExcel(rowsToExport, fileName, mode, questionsByKode);
     } finally {
       setExportingExcel(false);
     }
@@ -1168,17 +1209,17 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                         onClick={() => setExportMenuOpen(false)}
                         aria-hidden="true"
                       />
-                      <div className="absolute right-0 mt-2 w-72 bg-white rounded-2xl border border-slate-200 shadow-xl z-30 p-1.5 space-y-1">
+                      <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl border border-slate-200 shadow-xl z-30 p-1.5 space-y-1">
                         <button
                           type="button"
                           onClick={() => handleExportExcel('filtered')}
                           className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-emerald-50 transition-colors cursor-pointer"
                         >
                           <p className="text-xs font-bold text-slate-900">
-                            Sesuai Filter Aktif (2 Sheet)
+                            Unduh Sesuai Filter (1 Sheet)
                           </p>
                           <p className="text-[11px] text-slate-500 mt-0.5">
-                            Sheet rekap ({filteredNilai.length} data) + ringkasan statistik
+                            Persis {filteredNilai.length} data aktif lengkap + Benar/Salah/Kosong
                           </p>
                         </button>
                         <button
@@ -1187,10 +1228,10 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                           className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-blue-50 transition-colors cursor-pointer"
                         >
                           <p className="text-xs font-bold text-slate-900">
-                            Pisah per Kelas (Multi-Sheet)
+                            Per Kelas (Multi-Sheet)
                           </p>
                           <p className="text-[11px] text-slate-500 mt-0.5">
-                            Setiap kelas menjadi sheet terpisah (X-1, X-2, ...)
+                            Ikuti filter Jenjang &amp; Mapel aktif, 1 sheet per kelas
                           </p>
                         </button>
                         <button
@@ -1199,10 +1240,10 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                           className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-teal-50 transition-colors cursor-pointer"
                         >
                           <p className="text-xs font-bold text-slate-900">
-                            Pisah per Mapel (Multi-Sheet)
+                            Per Mapel (Multi-Sheet)
                           </p>
                           <p className="text-[11px] text-slate-500 mt-0.5">
-                            Setiap mata pelajaran menjadi sheet terpisah
+                            Ikuti filter Jenjang &amp; Kelas aktif, 1 sheet per mapel
                           </p>
                         </button>
                       </div>
