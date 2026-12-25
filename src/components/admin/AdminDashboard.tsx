@@ -107,6 +107,18 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
   const [filterStatusSiswa, setFilterStatusSiswa] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
 
+  // Client-side pagination
+  const [nilaiPage, setNilaiPage] = useState(1);
+  const [nilaiPageSize, setNilaiPageSize] = useState(50);
+  const [siswaPage, setSiswaPage] = useState(1);
+  const [siswaPageSize, setSiswaPageSize] = useState(50);
+
+  // Reset to page 1 whenever filters or search change
+  useEffect(() => {
+    setNilaiPage(1);
+    setSiswaPage(1);
+  }, [filterTingkat, filterMapel, filterKelas, filterRuang, filterStatusSiswa, searchQuery]);
+
   const refreshAll = useCallback(async () => {
     setLoading(true);
     setLoadErrors([]);
@@ -372,6 +384,20 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
       return true;
     });
   }, [nilaiList, filterTingkat, filterKelas, filterMapel, searchQuery]);
+
+  const nilaiTotalPages = Math.max(1, Math.ceil(filteredNilai.length / nilaiPageSize));
+  const safeNilaiPage = Math.min(nilaiPage, nilaiTotalPages);
+  const paginatedNilai = useMemo(() => {
+    const start = (safeNilaiPage - 1) * nilaiPageSize;
+    return filteredNilai.slice(start, start + nilaiPageSize);
+  }, [filteredNilai, safeNilaiPage, nilaiPageSize]);
+
+  const siswaTotalPages = Math.max(1, Math.ceil(filteredSiswa.length / siswaPageSize));
+  const safeSiswaPage = Math.min(siswaPage, siswaTotalPages);
+  const paginatedSiswa = useMemo(() => {
+    const start = (safeSiswaPage - 1) * siswaPageSize;
+    return filteredSiswa.slice(start, start + siswaPageSize);
+  }, [filteredSiswa, safeSiswaPage, siswaPageSize]);
 
   const filteredPaket = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -1230,7 +1256,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                         </td>
                       </tr>
                     ) : (
-                      filteredNilai.map((n) => (
+                      paginatedNilai.map((n) => (
                         <tr key={n.id} className="hover:bg-slate-50/80 transition-colors">
                           <td className="px-5 py-3.5 font-mono text-xs text-slate-600 whitespace-nowrap">
                             {n.no_peserta}
@@ -1291,6 +1317,68 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                   </tbody>
                 </table>
               </div>
+
+              {/* Pagination Bar: Rekap Nilai */}
+              {filteredNilai.length > 0 && (
+                <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                  <div className="flex flex-wrap items-center gap-3 text-slate-600">
+                    <span>
+                      Menampilkan{' '}
+                      <strong className="text-slate-900 tabular-nums">
+                        {((safeNilaiPage - 1) * nilaiPageSize + 1).toLocaleString('id-ID')}
+                      </strong>
+                      &ndash;
+                      <strong className="text-slate-900 tabular-nums">
+                        {Math.min(
+                          safeNilaiPage * nilaiPageSize,
+                          filteredNilai.length
+                        ).toLocaleString('id-ID')}
+                      </strong>{' '}
+                      dari{' '}
+                      <strong className="text-slate-900 tabular-nums">
+                        {filteredNilai.length.toLocaleString('id-ID')}
+                      </strong>{' '}
+                      data
+                    </span>
+                    <label className="inline-flex items-center gap-1.5 text-slate-500">
+                      <span>Per halaman:</span>
+                      <select
+                        value={nilaiPageSize}
+                        onChange={(e) => {
+                          setNilaiPageSize(Number(e.target.value));
+                          setNilaiPage(1);
+                        }}
+                        className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-slate-800 font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                      >
+                        <option value={25}>25</option>
+                        <option value={50}>50</option>
+                        <option value={100}>100</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={safeNilaiPage <= 1}
+                      onClick={() => setNilaiPage((p) => Math.max(1, p - 1))}
+                      className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-semibold hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      Sebelumnya
+                    </button>
+                    <span className="px-2.5 py-1 rounded-lg bg-slate-200/70 text-slate-800 font-bold tabular-nums">
+                      {safeNilaiPage} / {nilaiTotalPages}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={safeNilaiPage >= nilaiTotalPages}
+                      onClick={() => setNilaiPage((p) => Math.min(nilaiTotalPages, p + 1))}
+                      className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-semibold hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      Berikutnya
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -1432,7 +1520,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                         </td>
                       </tr>
                     ) : (
-                      filteredSiswa.map((s) => (
+                      paginatedSiswa.map((s) => (
                         <tr key={s.id} className="hover:bg-slate-50/80 transition-colors">
                           <td className="px-5 py-3.5 font-mono text-xs text-slate-600">
                             {s.no_peserta}
@@ -1512,6 +1600,68 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                   </tbody>
                 </table>
               </div>
+
+              {/* Pagination Bar: Data Siswa */}
+              {filteredSiswa.length > 0 && (
+                <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                  <div className="flex flex-wrap items-center gap-3 text-slate-600">
+                    <span>
+                      Menampilkan{' '}
+                      <strong className="text-slate-900 tabular-nums">
+                        {((safeSiswaPage - 1) * siswaPageSize + 1).toLocaleString('id-ID')}
+                      </strong>
+                      &ndash;
+                      <strong className="text-slate-900 tabular-nums">
+                        {Math.min(
+                          safeSiswaPage * siswaPageSize,
+                          filteredSiswa.length
+                        ).toLocaleString('id-ID')}
+                      </strong>{' '}
+                      dari{' '}
+                      <strong className="text-slate-900 tabular-nums">
+                        {filteredSiswa.length.toLocaleString('id-ID')}
+                      </strong>{' '}
+                      data
+                    </span>
+                    <label className="inline-flex items-center gap-1.5 text-slate-500">
+                      <span>Per halaman:</span>
+                      <select
+                        value={siswaPageSize}
+                        onChange={(e) => {
+                          setSiswaPageSize(Number(e.target.value));
+                          setSiswaPage(1);
+                        }}
+                        className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-slate-800 font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                      >
+                        <option value={25}>25</option>
+                        <option value={50}>50</option>
+                        <option value={100}>100</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={safeSiswaPage <= 1}
+                      onClick={() => setSiswaPage((p) => Math.max(1, p - 1))}
+                      className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-semibold hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      Sebelumnya
+                    </button>
+                    <span className="px-2.5 py-1 rounded-lg bg-slate-200/70 text-slate-800 font-bold tabular-nums">
+                      {safeSiswaPage} / {siswaTotalPages}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={safeSiswaPage >= siswaTotalPages}
+                      onClick={() => setSiswaPage((p) => Math.min(siswaTotalPages, p + 1))}
+                      className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-semibold hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      Berikutnya
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
