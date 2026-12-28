@@ -13,9 +13,9 @@
 - **Mobile Kiosk:** Capacitor 7 (Android) dengan `MainActivity.java` (Screen Pinning / Lock Task, `FLAG_SECURE`, alarm sirine `AudioTrack`, dan bridge JS `ExambroNative`).
 
 ## 3. Design System
-- **Palet Warna:** Royal Navy `#1e3a5f` (hover `#162d4a`) sebagai warna jangkar, diperkaya dengan kedalaman visual *deep slate gradient* (`#0f2138` → `#1e3a5f` → `#274c77`), aksen highlight lembut `sky/blue-200`, sidebar admin navy medium `#1b3152`, latar konten `bg-slate-50` / `bg-slate-50/70`, dan kartu `bg-white` dengan border halus `border-slate-200/90`.
-- **Estetika & Tata Letak:** Gaya split-screen modern SaaS/EdTech — panel kiri *deep Royal Navy gradient* berpola dot-grid halus dengan kartu *glassmorphism* tipis (`bg-white/10 backdrop-blur-sm border border-white/15 rounded-xl`), panel kanan `bg-slate-50` bersih dengan kartu utama (`rounded-2xl shadow-xl shadow-slate-900/5`). Bersih, resmi, tanpa badge teknis/prototype (`CBT ENGINE`, `SYS_STATUS`, dll.), dan pas 1 layar laptop (zoom 100%).
-- **Footer Resmi:** `© 2026 SIPENA — SMA Muhammadiyah 18 Jakarta. Jl. Panjang No. 19, Cipulir, Kebayoran Lama, Jakarta Selatan.`
+- **Palet Warna:** Royal Navy `#1e3a5f` (hover `#162d4a`) sebagai warna jangkar, overlay gradasi horizontal gelap-ke-transparan (`from-[#0b192c]/95 via-[#1e3a5f]/75 to-[#1e3a5f]/20`) di atas foto suasana ujian `/images/bg-ujian-smam18.jpg`, sidebar admin navy medium `#1b3152`, latar konten `bg-slate-50` / `bg-slate-50/70`, dan kartu `bg-white` dengan border halus `border-slate-200/80`.
+- **Estetika & Tata Letak:** Split-screen penuh `min-h-screen grid grid-cols-1 lg:grid-cols-12` — panel kiri (`lg:col-span-7`) menampilkan identitas SIPENA, headline, dan 3 kartu *glassmorphism* (`bg-[#0f2138]/55 backdrop-blur-md border border-white/15 rounded-xl`), panel kanan (`lg:col-span-5`) `bg-slate-50` bersih dengan kartu login terpusat (`rounded-2xl shadow-xl shadow-slate-900/5 p-8`) dan tautan ringkas **Portal Admin & Guru**. Bersih, resmi, tanpa badge teknis/prototype, dan pas 1 layar laptop (zoom 100%).
+- **Footer Resmi:** `© 2026 SIPENA — SMA Muhammadiyah 18 Jakarta` / `Jl. Panjang No. 19, Cipulir, Kebayoran Lama, Jakarta Selatan.`
 - **Tipografi & Aksen Status:** Hijau (`emerald`) untuk *Aktif/Benar*, Merah (`rose`) untuk *Salah/Terkunci/Zona Hapus*, Amber (`amber`) untuk *Ragu-Ragu*, dan Abu-abu (`slate`) untuk *Kosong/Belum Dijawab*.
 
 ## 4. Fitur Utama yang Sudah Berjalan

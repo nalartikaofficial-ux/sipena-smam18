@@ -12,12 +12,12 @@ import {
   HelpCircle,
   KeyRound,
   Laptop,
+  Lock,
   LogOut,
   PlayCircle,
   ShieldAlert,
   ShieldCheck,
   Smartphone,
-  Sparkles,
   Tablet,
   UserCheck,
   X,
@@ -298,39 +298,36 @@ export default function HomePage() {
     <div className="min-h-screen w-full overflow-x-hidden bg-slate-50 flex flex-col selection:bg-sky-200 selection:text-[#0f2138]">
       {showSplash && splashOverlay}
 
-      {/* SPLIT-SCREEN ASIMETRIS (Pas 1 Layar Desktop 1366x768 & 1440x900) */}
-      <section className="flex-1 lg:min-h-screen flex flex-col lg:flex-row">
-        {/* PANEL KIRI (~55% desktop): Deep Royal Navy Gradient + Glassmorphism Cards */}
-        <div className="relative lg:w-[55%] bg-gradient-to-br from-[#0f2138] via-[#1e3a5f] to-[#274c77] text-white overflow-hidden flex flex-col justify-between p-6 sm:p-8 lg:p-10 xl:p-12">
-          {/* Subtle Dot Grid Pattern */}
+      {/* SPLIT-SCREEN PENUH (Pas 1 Layar Desktop 1366x768 & 1440x900) */}
+      <section className="min-h-screen grid grid-cols-1 lg:grid-cols-12">
+        {/* PANEL KIRI (lg:col-span-7): Foto Suasana Ujian + Overlay Gradasi Horizontal */}
+        <div
+          className="relative lg:col-span-7 bg-[#0f2138] bg-cover bg-center text-white overflow-hidden flex flex-col justify-between p-6 sm:p-8 lg:p-10 xl:p-12"
+          style={{ backgroundImage: "url('/images/bg-ujian-smam18.jpg')" }}
+        >
+          {/* Horizontal Dark-to-Transparent Gradient Overlay */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 opacity-20 bg-[radial-gradient(#e0f2fe_1px,transparent_1px)] [background-size:22px_22px]"
-          />
-          {/* Ambient Glow */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-sky-400/15 blur-3xl"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-28 -left-20 w-80 h-80 rounded-full bg-blue-300/10 blur-3xl"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0b192c]/95 via-[#1e3a5f]/75 to-[#1e3a5f]/20"
           />
 
-          {/* Top Brand Identity */}
+          {/* Header Atas: Identitas Resmi */}
           <div className="relative flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3.5">
               <img
                 src="/sipena-logo.jpeg"
                 alt="Logo SIPENA SMA Muhammadiyah 18 Jakarta"
-                className="w-11 h-11 rounded-full object-contain bg-white border-2 border-white/25 shadow-md shrink-0"
+                className="w-12 h-12 rounded-full object-contain bg-white border-2 border-white/30 shadow-lg shrink-0"
               />
               <div className="min-w-0">
-                <p className="text-lg font-black tracking-tight leading-none text-white">
+                <p className="text-xs tracking-wider text-slate-300 font-medium uppercase leading-none">
+                  SMA MUHAMMADIYAH 18 JAKARTA
+                </p>
+                <p className="text-2xl font-bold text-white leading-tight mt-0.5">
                   SIPENA
                 </p>
-                <p className="text-xs text-sky-200/90 mt-1 truncate">
-                  {settings.subtitle || 'SMA Muhammadiyah 18 Jakarta'}
+                <p className="text-xs text-slate-300 truncate">
+                  Sistem Penilaian Digital &bull; Portal CBT Resmi
                 </p>
               </div>
             </div>
@@ -339,7 +336,7 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => setShowGuide(true)}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold text-white/95 transition-colors cursor-pointer"
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-sm border border-white/20 text-xs font-semibold text-white transition-colors cursor-pointer"
               >
                 <HelpCircle className="w-3.5 h-3.5 text-sky-200" />
                 <span>Panduan</span>
@@ -347,165 +344,176 @@ export default function HomePage() {
             )}
           </div>
 
-          {/* Center Headline + 3 Glassmorphism Cards */}
-          <div className="relative my-7 lg:my-0 space-y-6 lg:space-y-7 max-w-xl">
+          {/* Konten Tengah */}
+          <div className="relative my-8 lg:my-0 space-y-5 max-w-xl">
             <div className="space-y-3">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-semibold tracking-wide text-sky-200">
-                <Sparkles className="w-3 h-3" />
-                <span>Platform Ujian Berbasis Komputer</span>
+              <span className="bg-white/15 backdrop-blur-sm border border-white/20 text-white text-[11px] font-semibold tracking-wide px-3 py-1 rounded-full inline-flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-sky-200" />
+                <span>PLATFORM ASESMEN DIGITAL</span>
               </span>
 
-              <h1 className="text-2xl sm:text-3xl lg:text-4xl xl:text-[2.6rem] font-black tracking-tight leading-[1.15] text-white">
-                Sistem Penilaian Digital yang{' '}
-                <span className="text-sky-200">Cepat, Aman &amp; Terintegrasi</span>
+              <h1 className="text-3xl xl:text-4xl font-bold text-white leading-tight tracking-tight">
+                Sistem Penilaian Digital yang Cepat, Aman &amp; Terintegrasi
               </h1>
 
-              <p className="text-sm sm:text-[15px] text-slate-200/90 leading-relaxed max-w-lg">
-                Pelaksanaan ujian resmi SMA Muhammadiyah 18 Jakarta dengan pengawasan otomatis,
-                rekap nilai real-time, dan pengalaman pengerjaan yang fokus di semua perangkat.
+              <p className="text-sm text-slate-200 max-w-md leading-relaxed">
+                Portal ujian resmi SMA Muhammadiyah 18 Jakarta untuk pelaksanaan asesmen harian,
+                PTS, dan PAS secara tertib dan transparan.
               </p>
             </div>
 
-            {/* 3 Glassmorphism Feature Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="bg-white/10 backdrop-blur-sm border border-white/15 rounded-xl p-3.5 space-y-1.5 hover:bg-white/[0.14] transition-colors">
-                <div className="w-8 h-8 rounded-lg bg-sky-300/20 text-sky-200 flex items-center justify-center">
+            {/* 3 Kartu Fitur Glassmorphism Sejajar */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-lg">
+              <div className="bg-[#0f2138]/55 backdrop-blur-md border border-white/15 rounded-xl p-3 space-y-1.5">
+                <div className="w-7 h-7 rounded-lg bg-white/15 text-sky-200 flex items-center justify-center">
                   <ShieldCheck className="w-4 h-4" />
                 </div>
                 <p className="text-xs font-bold text-white leading-snug">Keamanan Ujian</p>
-                <p className="text-[11px] text-slate-200/80 leading-snug">
-                  Deteksi Website &amp; Exambro otomatis
-                </p>
+                <p className="text-[11px] text-slate-200/85 leading-snug">Proteksi Exambro</p>
               </div>
 
-              <div className="bg-white/10 backdrop-blur-sm border border-white/15 rounded-xl p-3.5 space-y-1.5 hover:bg-white/[0.14] transition-colors">
-                <div className="w-8 h-8 rounded-lg bg-sky-300/20 text-sky-200 flex items-center justify-center">
+              <div className="bg-[#0f2138]/55 backdrop-blur-md border border-white/15 rounded-xl p-3 space-y-1.5">
+                <div className="w-7 h-7 rounded-lg bg-white/15 text-sky-200 flex items-center justify-center">
                   <CheckCircle2 className="w-4 h-4" />
                 </div>
                 <p className="text-xs font-bold text-white leading-snug">Penilaian Akurat</p>
-                <p className="text-[11px] text-slate-200/80 leading-snug">
-                  Koreksi &amp; rekap nilai real-time
-                </p>
+                <p className="text-[11px] text-slate-200/85 leading-snug">Koreksi Real-time</p>
               </div>
 
-              <div className="bg-white/10 backdrop-blur-sm border border-white/15 rounded-xl p-3.5 space-y-1.5 hover:bg-white/[0.14] transition-colors">
-                <div className="w-8 h-8 rounded-lg bg-sky-300/20 text-sky-200 flex items-center justify-center">
+              <div className="bg-[#0f2138]/55 backdrop-blur-md border border-white/15 rounded-xl p-3 space-y-1.5">
+                <div className="w-7 h-7 rounded-lg bg-white/15 text-sky-200 flex items-center justify-center">
                   <Laptop className="w-4 h-4" />
                 </div>
-                <p className="text-xs font-bold text-white leading-snug">Ringan &amp; Responsif</p>
-                <p className="text-[11px] text-slate-200/80 leading-snug">
-                  Optimal di Laptop, Tablet, dan HP
+                <p className="text-xs font-bold text-white leading-snug">Multi-Perangkat</p>
+                <p className="text-[11px] text-slate-200/85 leading-snug">
+                  Laptop, Tablet &amp; HP
                 </p>
               </div>
             </div>
           </div>
 
-          {/* Bottom Helper Links (Regular Website Only) */}
-          <div className="relative flex flex-wrap items-center justify-between gap-3 pt-2 text-xs text-sky-200/85">
+          {/* Footer Kiri Bawah */}
+          <div className="relative space-y-1 pt-2">
             {!exambroMode ? (
               <a
                 href="#unduh-aplikasi"
-                className="inline-flex items-center gap-1.5 font-semibold text-white hover:text-sky-200 transition-colors"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-white/90 hover:text-white transition-colors"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Unduh Aplikasi Exambro / SEB</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </a>
             ) : (
-              <span className="inline-flex items-center gap-1.5 text-emerald-300 font-semibold">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
                 <ShieldCheck className="w-3.5 h-3.5" />
                 <span>Sesi Ujian Terkunci Aktif</span>
               </span>
             )}
-            <span className="hidden sm:inline text-[11px] text-slate-300/75">
+            <p className="text-[11px] text-slate-300/80">
               SMA Muhammadiyah 18 Jakarta
-            </span>
+            </p>
           </div>
         </div>
 
-        {/* PANEL KANAN (~45% desktop): Clean bg-slate-50 + Main Login Card */}
-        <div className="flex-1 lg:w-[45%] bg-slate-50 flex flex-col justify-between p-5 sm:p-8 lg:p-10">
-          <div className="flex-1 flex items-center justify-center">
-            <div className="w-full max-w-md bg-white border border-slate-200/90 rounded-2xl shadow-xl shadow-slate-900/5 p-6 sm:p-8">
-              {/* Integrated Device Status Pill */}
-              <div className="flex items-center justify-between gap-2 pb-4 mb-5 border-b border-slate-100">
+        {/* PANEL KANAN (lg:col-span-5): Latar Bersih + Kartu Login Terpusat */}
+        <div className="lg:col-span-5 bg-slate-50 flex flex-col items-center justify-center p-5 sm:p-8 lg:p-10">
+          <div className="bg-white border border-slate-200/80 rounded-2xl shadow-xl shadow-slate-900/5 w-full max-w-md p-6 sm:p-8">
+            {/* Badge Status di Tengah Atas */}
+            <div className="flex flex-col items-center mb-4">
+              <span
+                className={`text-xs font-medium px-3 py-1 rounded-full inline-flex items-center gap-1.5 ${
+                  exambroMode
+                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                    : 'bg-sky-50 text-[#1e3a5f]'
+                }`}
+              >
                 <span
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
-                    exambroMode
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                      : 'bg-slate-100 text-slate-600 border-slate-200'
+                  className={`w-2 h-2 rounded-full ${
+                    exambroMode ? 'bg-emerald-500 animate-pulse' : 'bg-[#1e3a5f]'
                   }`}
-                >
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      exambroMode ? 'bg-emerald-500 animate-pulse' : 'bg-[#1e3a5f]'
-                    }`}
-                  />
-                  <span>{exambroMode ? 'Mode Exambro Aktif' : 'Portal Website'}</span>
-                </span>
+                />
+                <span>{exambroMode ? 'Mode Exambro Aktif' : 'Portal Peserta Ujian'}</span>
+              </span>
+            </div>
 
-                {!exambroMode && (
-                  <button
-                    type="button"
-                    onClick={() => setShowGuide(true)}
-                    className="sm:hidden inline-flex items-center gap-1 text-[11px] font-semibold text-[#1e3a5f]"
-                  >
-                    <HelpCircle className="w-3.5 h-3.5" />
-                    <span>Panduan</span>
-                  </button>
-                )}
-              </div>
+            {/* VIEW: LOGIN PESERTA */}
+            {(view === 'login' || view === 'landing') && (
+              <>
+                <div className="text-center">
+                  <h2 className="text-2xl font-bold text-[#1e3a5f] text-center">
+                    Login Peserta Ujian
+                  </h2>
+                  <p className="text-xs text-slate-500 text-center mt-1 mb-6">
+                    Masukkan nomor peserta dan pilih sesi ujian Anda
+                  </p>
+                </div>
 
-              {/* VIEW: LOGIN PESERTA */}
-              {(view === 'login' || view === 'landing') && (
-                <>
-                  <div className="mb-5">
-                    <h2 className="text-xl sm:text-2xl font-black text-[#1e3a5f] tracking-tight leading-tight">
-                      Login Peserta Ujian
-                    </h2>
-                    <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                      Masukkan data peserta untuk memulai sesi ujian
-                    </p>
+                <form onSubmit={handleLoginSubmit} className="space-y-4">
+                  <div>
+                    <label
+                      htmlFor="login-nisn"
+                      className="block text-xs font-semibold text-slate-700 mb-1.5"
+                    >
+                      NISN / Nomor Peserta
+                    </label>
+                    <input
+                      id="login-nisn"
+                      type="text"
+                      required
+                      value={nisn}
+                      onChange={(e) => setNisn(e.target.value)}
+                      placeholder="Contoh: 0081234567"
+                      className="w-full h-10 px-3.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-[#1e3a5f]/15 focus:border-[#1e3a5f] transition-all"
+                    />
                   </div>
 
-                  <form onSubmit={handleLoginSubmit} className="space-y-3.5">
-                    <div>
-                      <label
-                        htmlFor="login-nisn"
-                        className="block text-xs font-semibold text-slate-700 mb-1.5"
-                      >
-                        NISN / No. Peserta
-                      </label>
-                      <input
-                        id="login-nisn"
-                        type="text"
+                  <div>
+                    <label
+                      htmlFor="login-tingkat"
+                      className="block text-xs font-semibold text-slate-700 mb-1.5"
+                    >
+                      Tingkat
+                    </label>
+                    <div className="relative">
+                      <select
+                        id="login-tingkat"
                         required
-                        value={nisn}
-                        onChange={(e) => setNisn(e.target.value)}
-                        placeholder="Contoh: 0081234567"
-                        className="w-full h-10 px-3.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-[#1e3a5f]/15 focus:border-[#1e3a5f] transition-all"
-                      />
+                        value={tingkat}
+                        onChange={(e) => setTingkat(e.target.value)}
+                        className="w-full h-10 appearance-none pl-3.5 pr-9 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-4 focus:ring-[#1e3a5f]/15 focus:border-[#1e3a5f] transition-all cursor-pointer"
+                      >
+                        <option value="">-- Pilih Tingkat --</option>
+                        {levels.map((l) => (
+                          <option key={l} value={l}>
+                            {l}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
                     </div>
+                  </div>
 
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label
-                        htmlFor="login-tingkat"
+                        htmlFor="login-kelas"
                         className="block text-xs font-semibold text-slate-700 mb-1.5"
                       >
-                        Tingkat
+                        Kelas
                       </label>
                       <div className="relative">
                         <select
-                          id="login-tingkat"
+                          id="login-kelas"
                           required
-                          value={tingkat}
-                          onChange={(e) => setTingkat(e.target.value)}
-                          className="w-full h-10 appearance-none pl-3.5 pr-9 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-4 focus:ring-[#1e3a5f]/15 focus:border-[#1e3a5f] transition-all cursor-pointer"
+                          disabled={!tingkat}
+                          value={kelas}
+                          onChange={(e) => setKelas(e.target.value)}
+                          className="w-full h-10 appearance-none pl-3.5 pr-9 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed focus:outline-none focus:ring-4 focus:ring-[#1e3a5f]/15 focus:border-[#1e3a5f] transition-all cursor-pointer"
                         >
-                          <option value="">-- Pilih Tingkat --</option>
-                          {levels.map((l) => (
-                            <option key={l} value={l}>
-                              {l}
+                          <option value="">-- Pilih Kelas --</option>
+                          {classes.map((c) => (
+                            <option key={c} value={c}>
+                              {c}
                             </option>
                           ))}
                         </select>
@@ -513,86 +521,71 @@ export default function HomePage() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label
-                          htmlFor="login-kelas"
-                          className="block text-xs font-semibold text-slate-700 mb-1.5"
-                        >
-                          Kelas
-                        </label>
-                        <div className="relative">
-                          <select
-                            id="login-kelas"
-                            required
-                            disabled={!tingkat}
-                            value={kelas}
-                            onChange={(e) => setKelas(e.target.value)}
-                            className="w-full h-10 appearance-none pl-3.5 pr-9 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed focus:outline-none focus:ring-4 focus:ring-[#1e3a5f]/15 focus:border-[#1e3a5f] transition-all cursor-pointer"
-                          >
-                            <option value="">-- Pilih Kelas --</option>
-                            {classes.map((c) => (
-                              <option key={c} value={c}>
-                                {c}
-                              </option>
-                            ))}
-                          </select>
-                          <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="login-mapel"
-                          className="block text-xs font-semibold text-slate-700 mb-1.5"
-                        >
-                          Mata Pelajaran
-                        </label>
-                        <div className="relative">
-                          <select
-                            id="login-mapel"
-                            required
-                            disabled={!tingkat}
-                            value={mapel}
-                            onChange={(e) => setMapel(e.target.value)}
-                            className="w-full h-10 appearance-none pl-3.5 pr-9 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed focus:outline-none focus:ring-4 focus:ring-[#1e3a5f]/15 focus:border-[#1e3a5f] transition-all cursor-pointer"
-                          >
-                            <option value="">-- Pilih Mapel --</option>
-                            {subjects.map((s) => (
-                              <option key={s} value={s}>
-                                {s}
-                              </option>
-                            ))}
-                          </select>
-                          <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
-                        </div>
-                      </div>
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={loadingLogin}
-                      className="w-full mt-2 h-11 rounded-lg bg-[#1e3a5f] hover:bg-[#162d4a] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md shadow-[#1e3a5f]/20 transition-all disabled:opacity-60 cursor-pointer"
-                    >
-                      <span>{loadingLogin ? 'Memverifikasi...' : 'Lanjut ke Konfirmasi Tes'}</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
-                  </form>
-
-                  {/* Tautan kecil menuju Panel Admin / Guru (hanya website biasa) */}
-                  {!exambroMode && (
-                    <div className="mt-5 pt-4 border-t border-slate-100 text-center">
-                      <Link
-                        href="/admin"
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#1e3a5f] transition-colors"
+                    <div>
+                      <label
+                        htmlFor="login-mapel"
+                        className="block text-xs font-semibold text-slate-700 mb-1.5"
                       >
-                        <ShieldCheck className="w-3.5 h-3.5" />
-                        <span>Masuk ke Panel Admin &amp; Guru</span>
-                      </Link>
+                        Mata Pelajaran
+                      </label>
+                      <div className="relative">
+                        <select
+                          id="login-mapel"
+                          required
+                          disabled={!tingkat}
+                          value={mapel}
+                          onChange={(e) => setMapel(e.target.value)}
+                          className="w-full h-10 appearance-none pl-3.5 pr-9 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed focus:outline-none focus:ring-4 focus:ring-[#1e3a5f]/15 focus:border-[#1e3a5f] transition-all cursor-pointer"
+                        >
+                          <option value="">-- Pilih Mapel --</option>
+                          {subjects.map((s) => (
+                            <option key={s} value={s}>
+                              {s}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                      </div>
                     </div>
-                  )}
-                </>
-              )}
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={loadingLogin}
+                    className="w-full bg-[#1e3a5f] hover:bg-[#162d4a] text-white font-semibold py-3 rounded-xl transition flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+                  >
+                    <span>{loadingLogin ? 'Memverifikasi...' : 'Lanjut ke Konfirmasi Tes'}</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </form>
+
+                {/* Link Pintas ke Portal Admin & Guru (hanya website biasa) */}
+                {!exambroMode && (
+                  <div className="border-t border-slate-100 pt-4 mt-5 text-center">
+                    <Link
+                      href="/admin"
+                      className="text-xs font-medium text-slate-500 hover:text-[#1e3a5f] inline-flex items-center gap-1.5 transition-colors"
+                    >
+                      <Lock className="w-3.5 h-3.5" />
+                      <span>Portal Admin &amp; Guru</span>
+                    </Link>
+                  </div>
+                )}
+
+                {!exambroMode && (
+                  <div className="sm:hidden mt-3 text-center">
+                    <button
+                      type="button"
+                      onClick={() => setShowGuide(true)}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1e3a5f]"
+                    >
+                      <HelpCircle className="w-3.5 h-3.5" />
+                      <span>Panduan Peserta</span>
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
 
               {/* VIEW: KONFIRMASI PESERTA & TOKEN */}
               {view === 'confirm' && student && (
@@ -761,12 +754,12 @@ export default function HomePage() {
                   </div>
                 </div>
               )}
-            </div>
           </div>
 
-          {/* Minimalist Official Footer */}
-          <footer className="pt-6 text-center text-[11px] text-slate-400">
-            &copy; 2026 SIPENA &mdash; SMA Muhammadiyah 18 Jakarta. Jl. Panjang No. 19, Cipulir, Kebayoran Lama, Jakarta Selatan.
+          {/* Footer Kanan Bawah */}
+          <footer className="text-[11px] text-slate-400 text-center mt-6 leading-relaxed">
+            <p>&copy; 2026 SIPENA &mdash; SMA Muhammadiyah 18 Jakarta</p>
+            <p>Jl. Panjang No. 19, Cipulir, Kebayoran Lama, Jakarta Selatan.</p>
           </footer>
         </div>
       </section>
