@@ -4,16 +4,20 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
   Archive,
+  ArrowRight,
+  Award,
   Ban,
   BookOpen,
   CheckCircle,
   ChevronDown,
+  Clock,
   Download,
   Edit3,
   ExternalLink,
   Eye,
   FileSpreadsheet,
   GraduationCap,
+  LayoutDashboard,
   LogOut,
   Menu,
   Plus,
@@ -70,12 +74,10 @@ interface AdminDashboardProps {
   onLogout: () => void;
 }
 
-type TabId = 'soal' | 'nilai' | 'siswa' | 'guru' | 'pengaturan';
+type TabId = 'ringkasan' | 'soal' | 'nilai' | 'siswa' | 'guru' | 'pengaturan';
 
 export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
-  const [activeTab, setActiveTab] = useState<TabId>(
-    staff.role === 'proktor' ? 'siswa' : 'soal'
-  );
+  const [activeTab, setActiveTab] = useState<TabId>('ringkasan');
   const [loading, setLoading] = useState(false);
   const [loadErrors, setLoadErrors] = useState<string[]>([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -552,61 +554,91 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
   }, [guruList, searchQuery]);
 
   // Quick Stats
-  const siswaAktifCount = siswaList.filter((s) => s.status === 'Aktif').length;
-  const siswaTerkunciCount = siswaList.filter((s) => s.status !== 'Aktif').length;
-  const avgNilai =
-    filteredNilai.length > 0
-      ? (
-          filteredNilai.reduce((acc, cur) => acc + (Number(cur.nilai) || 0), 0) /
-          filteredNilai.length
-        ).toFixed(1)
-      : '0.0';
+  const siswaAktifCount = useMemo(
+    () => siswaList.filter((s) => s.status === 'Aktif').length,
+    [siswaList]
+  );
+  const siswaTerkunciCount = useMemo(
+    () => siswaList.filter((s) => s.status !== 'Aktif').length,
+    [siswaList]
+  );
+  const avgNilaiAll = useMemo(
+    () =>
+      nilaiList.length > 0
+        ? (
+            nilaiList.reduce((acc, cur) => acc + (Number(cur.skor ?? cur.nilai) || 0), 0) /
+            nilaiList.length
+          ).toFixed(1)
+        : '0.0',
+    [nilaiList]
+  );
+  const recentNilai = useMemo(() => nilaiList.slice(0, 8), [nilaiList]);
 
-  const visibleTabs: { id: TabId; label: string; shortLabel: string; icon: React.ReactNode }[] = [
-    ...(staff.role !== 'proktor'
-      ? [
-          {
-            id: 'soal' as TabId,
-            label: 'Paket & Butir Soal',
-            shortLabel: 'Paket Soal',
-            icon: <BookOpen className="w-4 h-4 shrink-0" />,
-          },
-        ]
-      : []),
+  const navGroups: {
+    label: string;
+    items: { id: TabId; label: string; shortLabel: string; icon: React.ReactNode }[];
+  }[] = [
     {
-      id: 'nilai' as TabId,
-      label: 'Rekap Nilai',
-      shortLabel: 'Rekap Nilai',
-      icon: <FileSpreadsheet className="w-4 h-4 shrink-0" />,
+      label: 'UJIAN',
+      items: [
+        {
+          id: 'ringkasan',
+          label: 'Ringkasan',
+          shortLabel: 'Ringkasan',
+          icon: <LayoutDashboard className="w-4 h-4 shrink-0" />,
+        },
+        ...(staff.role !== 'proktor'
+          ? [
+              {
+                id: 'soal' as TabId,
+                label: 'Paket & Butir Soal',
+                shortLabel: 'Paket Soal',
+                icon: <BookOpen className="w-4 h-4 shrink-0" />,
+              },
+            ]
+          : []),
+        {
+          id: 'nilai',
+          label: 'Rekap Nilai',
+          shortLabel: 'Rekap Nilai',
+          icon: <FileSpreadsheet className="w-4 h-4 shrink-0" />,
+        },
+      ],
     },
     ...(staff.role !== 'guru'
       ? [
           {
-            id: 'siswa' as TabId,
-            label: 'Data Siswa',
-            shortLabel: 'Data Siswa',
-            icon: <Users className="w-4 h-4 shrink-0" />,
-          },
-        ]
-      : []),
-    ...(staff.role === 'admin'
-      ? [
-          {
-            id: 'guru' as TabId,
-            label: 'Data Guru',
-            shortLabel: 'Data Guru',
-            icon: <GraduationCap className="w-4 h-4 shrink-0" />,
-          },
-          {
-            id: 'pengaturan' as TabId,
-            label: 'Pengaturan',
-            shortLabel: 'Pengaturan',
-            icon: <Settings className="w-4 h-4 shrink-0" />,
+            label: 'MASTER & SISTEM',
+            items: [
+              {
+                id: 'siswa' as TabId,
+                label: 'Data Siswa',
+                shortLabel: 'Data Siswa',
+                icon: <Users className="w-4 h-4 shrink-0" />,
+              },
+              ...(staff.role === 'admin'
+                ? [
+                    {
+                      id: 'guru' as TabId,
+                      label: 'Data Guru',
+                      shortLabel: 'Data Guru',
+                      icon: <GraduationCap className="w-4 h-4 shrink-0" />,
+                    },
+                    {
+                      id: 'pengaturan' as TabId,
+                      label: 'Pengaturan',
+                      shortLabel: 'Pengaturan',
+                      icon: <Settings className="w-4 h-4 shrink-0" />,
+                    },
+                  ]
+                : []),
+            ],
           },
         ]
       : []),
   ];
 
+  const visibleTabs = navGroups.flatMap((g) => g.items);
   const activeTabMeta = visibleTabs.find((t) => t.id === activeTab);
 
   const renderSidebarContent = (isMobile = false) => (
@@ -643,32 +675,38 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
         )}
       </div>
 
-      {/* Navigation Items */}
-      <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto" aria-label="Menu Dashboard">
-        <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-          Menu Utama
-        </p>
-        {visibleTabs.map((t) => {
-          const isActive = activeTab === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => {
-                setActiveTab(t.id);
-                setSidebarOpen(false);
-              }}
-              className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
-                isActive
-                  ? 'bg-white/15 text-white border-l-4 border-sky-400 shadow-xs'
-                  : 'text-slate-200/85 border-l-4 border-transparent hover:bg-white/10 hover:text-white'
-              }`}
-            >
-              <span className={isActive ? 'text-sky-300' : 'text-slate-300/80'}>{t.icon}</span>
-              <span className="truncate">{t.label}</span>
-            </button>
-          );
-        })}
+      {/* Grouped Navigation Items */}
+      <nav className="flex-1 px-3 py-4 space-y-5 overflow-y-auto" aria-label="Menu Dashboard">
+        {navGroups.map((group) => (
+          <div key={group.label} className="space-y-1">
+            <p className="px-3 pb-1 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+              {group.label}
+            </p>
+            {group.items.map((t) => {
+              const isActive = activeTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(t.id);
+                    setSidebarOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
+                    isActive
+                      ? 'bg-white/15 text-white border-l-4 border-sky-400 shadow-xs'
+                      : 'text-slate-200/85 border-l-4 border-transparent hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <span className={isActive ? 'text-sky-300' : 'text-slate-300/80'}>
+                    {t.icon}
+                  </span>
+                  <span className="truncate">{t.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        ))}
       </nav>
 
       {/* Staff Profile & Logout */}
@@ -695,7 +733,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 flex">
+    <div className="min-h-screen bg-slate-50/70 flex">
       {/* 1. Desktop Left Sidebar */}
       <aside className="hidden lg:flex lg:w-64 lg:shrink-0 bg-[#1b3152] border-r border-slate-900/15 sticky top-0 h-screen flex-col">
         {renderSidebarContent(false)}
@@ -782,80 +820,253 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
             </div>
           )}
 
-          {/* Quick Stat Cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <div className="bg-white rounded-2xl border border-slate-200/90 border-t-4 border-t-blue-600 p-4 shadow-xs">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    Paket Soal
-                  </p>
-                  <p className="text-2xl font-black text-blue-950 mt-1 tabular-nums">
-                    {paketList.length}
-                  </p>
+          {/* TAB 0: RINGKASAN (OVERVIEW) */}
+          {activeTab === 'ringkasan' && (
+            <div className="space-y-6">
+              {/* Baris 1: 4 KPI Cards Sejajar */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="bg-white border border-slate-200/80 rounded-xl p-5 shadow-2xs flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold text-slate-500">Total Peserta</p>
+                    <p className="text-2xl font-black text-slate-900 mt-1.5 tabular-nums">
+                      {siswaList.length.toLocaleString('id-ID')}
+                    </p>
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      {siswaTerkunciCount > 0
+                        ? `${siswaAktifCount} aktif • ${siswaTerkunciCount} terkunci`
+                        : `${siswaAktifCount} akun aktif`}
+                    </p>
+                  </div>
+                  <div className="w-10 h-10 rounded-xl bg-[#1e3a5f]/10 text-[#1e3a5f] flex items-center justify-center shrink-0">
+                    <Users className="w-5 h-5" />
+                  </div>
                 </div>
-                <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 border border-blue-100 flex items-center justify-center shrink-0">
-                  <BookOpen className="w-4 h-4" />
-                </div>
-              </div>
-              <p className="text-[11px] text-slate-500 mt-1">Tersedia di bank soal</p>
-            </div>
 
-            <div className="bg-white rounded-2xl border border-slate-200/90 border-t-4 border-t-emerald-500 p-4 shadow-xs">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    Siswa Aktif
-                  </p>
-                  <p className="text-2xl font-black text-emerald-700 mt-1 tabular-nums">
-                    {siswaAktifCount}
-                  </p>
+                <div className="bg-white border border-slate-200/80 rounded-xl p-5 shadow-2xs flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold text-slate-500">Paket Soal Aktif</p>
+                    <p className="text-2xl font-black text-slate-900 mt-1.5 tabular-nums">
+                      {paketList.length.toLocaleString('id-ID')}
+                    </p>
+                    <p className="text-[11px] text-slate-500 mt-1">Tersedia di bank soal</p>
+                  </div>
+                  <div className="w-10 h-10 rounded-xl bg-[#1e3a5f]/10 text-[#1e3a5f] flex items-center justify-center shrink-0">
+                    <BookOpen className="w-5 h-5" />
+                  </div>
                 </div>
-                <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-100 flex items-center justify-center shrink-0">
-                  <Users className="w-4 h-4" />
-                </div>
-              </div>
-              <p className="text-[11px] text-slate-500 mt-1">
-                {siswaTerkunciCount > 0
-                  ? `${siswaTerkunciCount} akun terkunci`
-                  : 'Semua akun aktif'}
-              </p>
-            </div>
 
-            <div className="bg-white rounded-2xl border border-slate-200/90 border-t-4 border-t-indigo-600 p-4 shadow-xs">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    Nilai Selesai
-                  </p>
-                  <p className="text-2xl font-black text-indigo-700 mt-1 tabular-nums">
-                    {nilaiList.length}
-                  </p>
+                <div className="bg-white border border-slate-200/80 rounded-xl p-5 shadow-2xs flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold text-slate-500">Total Nilai Masuk</p>
+                    <p className="text-2xl font-black text-slate-900 mt-1.5 tabular-nums">
+                      {nilaiList.length.toLocaleString('id-ID')}
+                    </p>
+                    <p className="text-[11px] text-slate-500 mt-1">Rekaman hasil ujian</p>
+                  </div>
+                  <div className="w-10 h-10 rounded-xl bg-[#1e3a5f]/10 text-[#1e3a5f] flex items-center justify-center shrink-0">
+                    <FileSpreadsheet className="w-5 h-5" />
+                  </div>
                 </div>
-                <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-100 flex items-center justify-center shrink-0">
-                  <FileSpreadsheet className="w-4 h-4" />
-                </div>
-              </div>
-              <p className="text-[11px] text-slate-500 mt-1">Rata-rata filter: {avgNilai}</p>
-            </div>
 
-            <div className="bg-white rounded-2xl border border-slate-200/90 border-t-4 border-t-amber-500 p-4 shadow-xs">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    Data Guru
-                  </p>
-                  <p className="text-2xl font-black text-slate-900 mt-1 tabular-nums">
-                    {guruList.length}
-                  </p>
-                </div>
-                <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 border border-amber-100 flex items-center justify-center shrink-0">
-                  <GraduationCap className="w-4 h-4" />
+                <div className="bg-white border border-slate-200/80 rounded-xl p-5 shadow-2xs flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold text-slate-500">Rata-rata Skor</p>
+                    <p className="text-2xl font-black text-[#1e3a5f] mt-1.5 tabular-nums">
+                      {avgNilaiAll}
+                    </p>
+                    <p className="text-[11px] text-slate-500 mt-1">Keseluruhan data nilai</p>
+                  </div>
+                  <div className="w-10 h-10 rounded-xl bg-[#1e3a5f]/10 text-[#1e3a5f] flex items-center justify-center shrink-0">
+                    <Award className="w-5 h-5" />
+                  </div>
                 </div>
               </div>
-              <p className="text-[11px] text-slate-500 mt-1">Akun pengajar terdaftar</p>
+
+              {/* Baris 2: Aktivitas Terbaru (2 kolom) + Aksi Cepat (1 kolom) */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+                {/* Kiri: Aktivitas Ujian Terbaru */}
+                <div className="lg:col-span-2 bg-white border border-slate-200/80 rounded-xl shadow-2xs overflow-hidden">
+                  <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-sm sm:text-base font-bold text-slate-900">
+                        Aktivitas Ujian Terbaru
+                      </h2>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        8 rekaman nilai terakhir yang masuk ke Supabase
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('nilai')}
+                      className="inline-flex items-center gap-1 text-xs font-bold text-[#1e3a5f] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <span>Lihat Semua</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs sm:text-sm border-collapse min-w-[560px]">
+                      <thead>
+                        <tr className="bg-slate-50 text-slate-600 text-[11px] font-bold uppercase tracking-wider border-b border-slate-200/80">
+                          <th className="px-5 py-3">Nama Peserta</th>
+                          <th className="px-4 py-3 whitespace-nowrap">Kelas</th>
+                          <th className="px-4 py-3 whitespace-nowrap">Mapel</th>
+                          <th className="px-4 py-3 text-center whitespace-nowrap">Skor</th>
+                          <th className="px-5 py-3 text-right whitespace-nowrap">Selesai</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {recentNilai.length === 0 ? (
+                          <tr>
+                            <td colSpan={5} className="px-5 py-10 text-center text-sm text-slate-400">
+                              Belum ada aktivitas nilai ujian masuk.
+                            </td>
+                          </tr>
+                        ) : (
+                          recentNilai.map((item) => {
+                            const score = Number(item.skor ?? item.nilai ?? 0);
+                            return (
+                              <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
+                                <td className="px-5 py-3 font-semibold text-slate-900 truncate max-w-[200px]">
+                                  {item.nama_lengkap}
+                                </td>
+                                <td className="px-4 py-3 text-slate-600 whitespace-nowrap">
+                                  {item.kelas}
+                                </td>
+                                <td className="px-4 py-3 text-slate-600 whitespace-nowrap">
+                                  {item.mata_pelajaran}
+                                </td>
+                                <td className="px-4 py-3 text-center whitespace-nowrap">
+                                  <span
+                                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold tabular-nums border ${
+                                      score >= 75
+                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                        : score >= 50
+                                        ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                        : 'bg-rose-50 text-rose-700 border-rose-200'
+                                    }`}
+                                  >
+                                    {score}
+                                  </span>
+                                </td>
+                                <td className="px-5 py-3 text-right text-xs text-slate-500 whitespace-nowrap">
+                                  <span className="inline-flex items-center gap-1 justify-end">
+                                    <Clock className="w-3 h-3 text-slate-400" />
+                                    {item.waktu_selesai}
+                                  </span>
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* Kanan: Aksi Cepat & Status Database */}
+                <div className="space-y-4">
+                  <div className="bg-white border border-slate-200/80 rounded-xl p-5 shadow-2xs space-y-3">
+                    <div>
+                      <h2 className="text-sm sm:text-base font-bold text-slate-900">
+                        Aksi Cepat
+                      </h2>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Pintasan pengelolaan ujian SIPENA
+                      </p>
+                    </div>
+
+                    <div className="space-y-2 pt-1">
+                      {staff.role !== 'proktor' && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('soal')}
+                          className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-[#1e3a5f] hover:text-white hover:border-[#1e3a5f] text-slate-700 text-xs font-semibold transition-colors group cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <BookOpen className="w-4 h-4 text-[#1e3a5f] group-hover:text-sky-200" />
+                            <span>Kelola Paket Soal</span>
+                          </span>
+                          <ArrowRight className="w-3.5 h-3.5 opacity-60" />
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('nilai')}
+                        className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-[#1e3a5f] hover:text-white hover:border-[#1e3a5f] text-slate-700 text-xs font-semibold transition-colors group cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <FileSpreadsheet className="w-4 h-4 text-[#1e3a5f] group-hover:text-sky-200" />
+                          <span>Rekap Nilai</span>
+                        </span>
+                        <ArrowRight className="w-3.5 h-3.5 opacity-60" />
+                      </button>
+
+                      {staff.role !== 'guru' && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('siswa')}
+                          className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-[#1e3a5f] hover:text-white hover:border-[#1e3a5f] text-slate-700 text-xs font-semibold transition-colors group cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <Users className="w-4 h-4 text-[#1e3a5f] group-hover:text-sky-200" />
+                            <span>Data Siswa</span>
+                          </span>
+                          <ArrowRight className="w-3.5 h-3.5 opacity-60" />
+                        </button>
+                      )}
+
+                      {staff.role === 'admin' && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('pengaturan')}
+                          className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-[#1e3a5f] hover:text-white hover:border-[#1e3a5f] text-slate-700 text-xs font-semibold transition-colors group cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <Archive className="w-4 h-4 text-[#1e3a5f] group-hover:text-sky-200" />
+                            <span>Arsip &amp; Pengaturan</span>
+                          </span>
+                          <ArrowRight className="w-3.5 h-3.5 opacity-60" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="bg-white border border-slate-200/80 rounded-xl p-5 shadow-2xs space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                        Status Database
+                      </h3>
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700">
+                        <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                        Terhubung
+                      </span>
+                    </div>
+                    <div className="text-xs text-slate-600 space-y-1.5 pt-1 border-t border-slate-100">
+                      <div className="flex justify-between">
+                        <span>Data Guru</span>
+                        <span className="font-bold text-slate-800 tabular-nums">
+                          {guruList.length} akun
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Siswa Terkunci</span>
+                        <span
+                          className={`font-bold tabular-nums ${
+                            siswaTerkunciCount > 0 ? 'text-rose-600' : 'text-emerald-700'
+                          }`}
+                        >
+                          {siswaTerkunciCount} akun
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
-          </div>
+          )}
 
           {/* TAB 1: PAKET & BUTIR SOAL */}
           {activeTab === 'soal' && (
