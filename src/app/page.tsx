@@ -3,27 +3,21 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
-  ArrowLeft,
   ArrowRight,
-  BookOpen,
   CheckCircle2,
   ChevronDown,
   Clock,
-  Cpu,
-  Database,
   Download,
   ExternalLink,
-  GripVertical,
   HelpCircle,
   KeyRound,
   Laptop,
-  Lock,
   LogOut,
   PlayCircle,
-  RotateCcw,
   ShieldAlert,
   ShieldCheck,
   Smartphone,
+  Sparkles,
   Tablet,
   UserCheck,
   X,
@@ -49,42 +43,13 @@ import { getErrorMessage } from '@/lib/supabase';
 
 type ViewState = 'landing' | 'login' | 'confirm' | 'exam' | 'finished';
 
-const INITIAL_PREVIEW_SECONDS = 25 * 60 + 6; // 00:25:06
-
-interface MatchingPair {
-  id: string;
-  label: string;
-  correct: string;
-}
-
-const MATCHING_ITEMS: MatchingPair[] = [
-  { id: 'gaya', label: '1. Gaya', correct: 'Newton (N)' },
-  { id: 'energi', label: '2. Energi / Usaha', correct: 'Joule (J)' },
-  { id: 'daya', label: '3. Daya', correct: 'Watt (W)' },
-];
-
-const MATCHING_CHIPS = ['Joule (J)', 'Newton (N)', 'Watt (W)'];
-
-function formatTimer(totalSeconds: number): string {
-  const safe = Math.max(0, totalSeconds);
-  const h = Math.floor(safe / 3600);
-  const m = Math.floor((safe % 3600) / 60);
-  const s = safe % 60;
-  return [h, m, s].map((n) => String(n).padStart(2, '0')).join(':');
-}
-
 export default function HomePage() {
-  const [view, setView] = useState<ViewState>('landing');
+  const [view, setView] = useState<ViewState>('login');
   const [exambroMode, setExambroMode] = useState(false);
   const [modeChecked, setModeChecked] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
   const [splashFading, setSplashFading] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
-  const [previewSeconds, setPreviewSeconds] = useState<number>(INITIAL_PREVIEW_SECONDS);
-  const [activeChip, setActiveChip] = useState<string | null>(null);
-  const [draggedChip, setDraggedChip] = useState<string | null>(null);
-  const [dragOverItem, setDragOverItem] = useState<string | null>(null);
-  const [matches, setMatches] = useState<Record<string, string>>({});
   const [settings, setSettings] = useState<AppSettings>({
     logoUrl: '/sipena-logo.jpeg',
     title: 'Sistem Penilaian Akademik ( SIPENA )',
@@ -122,7 +87,7 @@ export default function HomePage() {
     null
   );
 
-  // Detect Exambro mode (Android APK / Safe Exam Browser) and skip landing page
+  // Detect Exambro mode (Android APK / Safe Exam Browser) + splash screen timing
   useEffect(() => {
     const inExambro = isExambroMode();
     setExambroMode(inExambro);
@@ -163,92 +128,6 @@ export default function HomePage() {
     };
   }, []);
 
-  // Live countdown timer for the interactive preview card
-  useEffect(() => {
-    if (view !== 'landing') return;
-    const interval = setInterval(() => {
-      setPreviewSeconds((prev) => (prev > 0 ? prev - 1 : INITIAL_PREVIEW_SECONDS));
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [view]);
-
-  const assignChipToItem = (itemId: string, chip: string) => {
-    setMatches((prev) => {
-      const next: Record<string, string> = {};
-      // Ensure each chip is only assigned once
-      for (const [k, v] of Object.entries(prev)) {
-        if (v !== chip && k !== itemId) {
-          next[k] = v;
-        }
-      }
-      next[itemId] = chip;
-      return next;
-    });
-    setActiveChip(null);
-  };
-
-  const handleAssignMatch = (itemId: string) => {
-    if (!activeChip) {
-      // Clicking an already assigned slot clears it so the user can re-pair
-      if (matches[itemId]) {
-        setMatches((prev) => {
-          const next = { ...prev };
-          delete next[itemId];
-          return next;
-        });
-      }
-      return;
-    }
-    assignChipToItem(itemId, activeChip);
-  };
-
-  const handleChipDragStart = (e: React.DragEvent<HTMLButtonElement>, chip: string) => {
-    e.dataTransfer.setData('text/plain', chip);
-    e.dataTransfer.effectAllowed = 'move';
-    setDraggedChip(chip);
-    setActiveChip(chip);
-  };
-
-  const handleChipDragEnd = () => {
-    setDraggedChip(null);
-    setDragOverItem(null);
-  };
-
-  const handleSlotDragOver = (e: React.DragEvent<HTMLButtonElement>, itemId: string) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
-    if (dragOverItem !== itemId) {
-      setDragOverItem(itemId);
-    }
-  };
-
-  const handleSlotDragLeave = (itemId: string) => {
-    if (dragOverItem === itemId) {
-      setDragOverItem(null);
-    }
-  };
-
-  const handleSlotDrop = (e: React.DragEvent<HTMLButtonElement>, itemId: string) => {
-    e.preventDefault();
-    const chip = e.dataTransfer.getData('text/plain') || draggedChip;
-    if (chip && MATCHING_CHIPS.includes(chip)) {
-      assignChipToItem(itemId, chip);
-    }
-    setDraggedChip(null);
-    setDragOverItem(null);
-  };
-
-  const handleResetPreview = () => {
-    setMatches({});
-    setActiveChip(null);
-    setDraggedChip(null);
-    setDragOverItem(null);
-  };
-
-  const filledCount = Object.keys(matches).length;
-  const correctCount = MATCHING_ITEMS.filter((item) => matches[item.id] === item.correct).length;
-  const usedChips = new Set(Object.values(matches));
-
   // Bootstrap settings & levels
   useEffect(() => {
     Promise.all([getAppSettings(), getLevels()])
@@ -256,7 +135,7 @@ export default function HomePage() {
         setSettings(st);
         setLevels(lvls);
       })
-      .catch(() => { });
+      .catch(() => {});
   }, []);
 
   // Load classes & subjects when tingkat changes
@@ -275,7 +154,7 @@ export default function HomePage() {
         setKelas('');
         setMapel('');
       })
-      .catch(() => { });
+      .catch(() => {});
   }, [tingkat]);
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
@@ -385,7 +264,7 @@ export default function HomePage() {
   const splashOverlay = (
     <div
       aria-live="polite"
-      className={`fixed inset-0 z-[100] bg-gradient-to-b from-slate-50 via-white to-blue-50/70 flex items-center justify-center p-6 transition-opacity duration-500 ${
+      className={`fixed inset-0 z-[100] bg-gradient-to-br from-[#0f2138] via-[#1e3a5f] to-[#274c77] flex items-center justify-center p-6 transition-opacity duration-500 ${
         splashFading ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >
@@ -393,19 +272,19 @@ export default function HomePage() {
         <div className="relative mx-auto w-20 h-20 flex items-center justify-center">
           <span
             aria-hidden="true"
-            className="absolute inset-0 rounded-full bg-blue-500/15 animate-pulse"
+            className="absolute inset-0 rounded-full bg-sky-300/20 animate-pulse"
           />
           <img
             src="/sipena-logo.jpeg"
             alt="Logo SIPENA SMA Muhammadiyah 18 Jakarta"
-            className="relative w-16 h-16 rounded-full object-contain bg-white border border-slate-200/90 shadow-md animate-pulse"
+            className="relative w-16 h-16 rounded-full object-contain bg-white border-2 border-white/30 shadow-xl animate-pulse"
           />
         </div>
         <div className="space-y-1">
-          <p className="text-sm font-bold text-slate-800 tracking-tight">
+          <p className="text-sm font-bold text-white tracking-tight">
             SIPENA &mdash; SMA Muhammadiyah 18 Jakarta
           </p>
-          <p className="text-xs text-slate-500">Menyiapkan platform ujian...</p>
+          <p className="text-xs text-sky-200/85">Menyiapkan platform ujian...</p>
         </div>
       </div>
     </div>
@@ -416,667 +295,314 @@ export default function HomePage() {
   }
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-slate-50 flex flex-col selection:bg-blue-100 selection:text-blue-900">
+    <div className="min-h-screen w-full overflow-x-hidden bg-slate-50 flex flex-col selection:bg-sky-200 selection:text-[#0f2138]">
       {showSplash && splashOverlay}
-      {/* 1. Header / Navbar */}
-      <header className="bg-white/95 backdrop-blur-sm border-b border-slate-200/90 sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          {/* Kiri: Logo + Nama SIPENA + Subjudul */}
-          <button
-            type="button"
-            onClick={() => {
-              if (!exambroMode) setView('landing');
-            }}
-            className={`flex items-center gap-3 text-left group min-w-0 ${
-              exambroMode ? 'cursor-default' : 'cursor-pointer'
-            }`}
-          >
-            <img
-              src="/sipena-logo.jpeg"
-              alt="Logo SIPENA SMA Muhammadiyah 18 Jakarta"
-              className="w-10 h-10 rounded-full object-contain bg-white border border-slate-200/80 shadow-xs shrink-0"
-            />
 
-            <div className="min-w-0">
-              <span className="block text-base sm:text-lg font-extrabold text-slate-900 tracking-tight leading-tight group-hover:text-blue-800 transition-colors">
-                SIPENA
-              </span>
-              <span className="block text-[11px] sm:text-xs font-medium text-slate-500 truncate leading-tight mt-0.5">
-                {settings.subtitle || 'SMA Muhammadiyah 18 Jakarta'}
-              </span>
+      {/* SPLIT-SCREEN ASIMETRIS (Pas 1 Layar Desktop 1366x768 & 1440x900) */}
+      <section className="flex-1 lg:min-h-screen flex flex-col lg:flex-row">
+        {/* PANEL KIRI (~55% desktop): Deep Royal Navy Gradient + Glassmorphism Cards */}
+        <div className="relative lg:w-[55%] bg-gradient-to-br from-[#0f2138] via-[#1e3a5f] to-[#274c77] text-white overflow-hidden flex flex-col justify-between p-6 sm:p-8 lg:p-10 xl:p-12">
+          {/* Subtle Dot Grid Pattern */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 opacity-20 bg-[radial-gradient(#e0f2fe_1px,transparent_1px)] [background-size:22px_22px]"
+          />
+          {/* Ambient Glow */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-sky-400/15 blur-3xl"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-28 -left-20 w-80 h-80 rounded-full bg-blue-300/10 blur-3xl"
+          />
+
+          {/* Top Brand Identity */}
+          <div className="relative flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <img
+                src="/sipena-logo.jpeg"
+                alt="Logo SIPENA SMA Muhammadiyah 18 Jakarta"
+                className="w-11 h-11 rounded-full object-contain bg-white border-2 border-white/25 shadow-md shrink-0"
+              />
+              <div className="min-w-0">
+                <p className="text-lg font-black tracking-tight leading-none text-white">
+                  SIPENA
+                </p>
+                <p className="text-xs text-sky-200/90 mt-1 truncate">
+                  {settings.subtitle || 'SMA Muhammadiyah 18 Jakarta'}
+                </p>
+              </div>
             </div>
-          </button>
 
-          {/* Kanan: Tombol Portal Pengawas & Guru (hanya tampil di website biasa) */}
-          {!exambroMode && (
-            <div className="flex items-center shrink-0">
-              <Link
-                href="/admin"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 bg-white hover:bg-slate-50 hover:text-blue-800 border border-slate-300/90 shadow-2xs transition-colors whitespace-nowrap"
+            {!exambroMode && (
+              <button
+                type="button"
+                onClick={() => setShowGuide(true)}
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold text-white/95 transition-colors cursor-pointer"
               >
-                <ShieldCheck className="w-4 h-4 text-slate-500 shrink-0" />
-                <span className="hidden sm:inline">Portal Pengawas &amp; Guru</span>
-                <span className="sm:hidden">Pengawas &amp; Guru</span>
-              </Link>
+                <HelpCircle className="w-3.5 h-3.5 text-sky-200" />
+                <span>Panduan</span>
+              </button>
+            )}
+          </div>
+
+          {/* Center Headline + 3 Glassmorphism Cards */}
+          <div className="relative my-7 lg:my-0 space-y-6 lg:space-y-7 max-w-xl">
+            <div className="space-y-3">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-semibold tracking-wide text-sky-200">
+                <Sparkles className="w-3 h-3" />
+                <span>Platform Ujian Berbasis Komputer</span>
+              </span>
+
+              <h1 className="text-2xl sm:text-3xl lg:text-4xl xl:text-[2.6rem] font-black tracking-tight leading-[1.15] text-white">
+                Sistem Penilaian Digital yang{' '}
+                <span className="text-sky-200">Cepat, Aman &amp; Terintegrasi</span>
+              </h1>
+
+              <p className="text-sm sm:text-[15px] text-slate-200/90 leading-relaxed max-w-lg">
+                Pelaksanaan ujian resmi SMA Muhammadiyah 18 Jakarta dengan pengawasan otomatis,
+                rekap nilai real-time, dan pengalaman pengerjaan yang fokus di semua perangkat.
+              </p>
             </div>
-          )}
+
+            {/* 3 Glassmorphism Feature Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="bg-white/10 backdrop-blur-sm border border-white/15 rounded-xl p-3.5 space-y-1.5 hover:bg-white/[0.14] transition-colors">
+                <div className="w-8 h-8 rounded-lg bg-sky-300/20 text-sky-200 flex items-center justify-center">
+                  <ShieldCheck className="w-4 h-4" />
+                </div>
+                <p className="text-xs font-bold text-white leading-snug">Keamanan Ujian</p>
+                <p className="text-[11px] text-slate-200/80 leading-snug">
+                  Deteksi Website &amp; Exambro otomatis
+                </p>
+              </div>
+
+              <div className="bg-white/10 backdrop-blur-sm border border-white/15 rounded-xl p-3.5 space-y-1.5 hover:bg-white/[0.14] transition-colors">
+                <div className="w-8 h-8 rounded-lg bg-sky-300/20 text-sky-200 flex items-center justify-center">
+                  <CheckCircle2 className="w-4 h-4" />
+                </div>
+                <p className="text-xs font-bold text-white leading-snug">Penilaian Akurat</p>
+                <p className="text-[11px] text-slate-200/80 leading-snug">
+                  Koreksi &amp; rekap nilai real-time
+                </p>
+              </div>
+
+              <div className="bg-white/10 backdrop-blur-sm border border-white/15 rounded-xl p-3.5 space-y-1.5 hover:bg-white/[0.14] transition-colors">
+                <div className="w-8 h-8 rounded-lg bg-sky-300/20 text-sky-200 flex items-center justify-center">
+                  <Laptop className="w-4 h-4" />
+                </div>
+                <p className="text-xs font-bold text-white leading-snug">Ringan &amp; Responsif</p>
+                <p className="text-[11px] text-slate-200/80 leading-snug">
+                  Optimal di Laptop, Tablet, dan HP
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Helper Links (Regular Website Only) */}
+          <div className="relative flex flex-wrap items-center justify-between gap-3 pt-2 text-xs text-sky-200/85">
+            {!exambroMode ? (
+              <a
+                href="#unduh-aplikasi"
+                className="inline-flex items-center gap-1.5 font-semibold text-white hover:text-sky-200 transition-colors"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Unduh Aplikasi Exambro / SEB</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </a>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 text-emerald-300 font-semibold">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Sesi Ujian Terkunci Aktif</span>
+              </span>
+            )}
+            <span className="hidden sm:inline text-[11px] text-slate-300/75">
+              SMA Muhammadiyah 18 Jakarta
+            </span>
+          </div>
         </div>
-      </header>
 
-      {/* Main Content */}
-      <main className="flex-1 flex flex-col">
-        {/* 2. Hero Section (Landing View) */}
-        {view === 'landing' && (
-          <section className="relative overflow-hidden bg-gradient-to-b from-white via-slate-50 to-blue-50/40">
-            {/* Subtle background grid */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-[radial-gradient(#cbd5e1_0.8px,transparent_0.8px)] [background-size:24px_24px] opacity-30"
-            />
+        {/* PANEL KANAN (~45% desktop): Clean bg-slate-50 + Main Login Card */}
+        <div className="flex-1 lg:w-[45%] bg-slate-50 flex flex-col justify-between p-5 sm:p-8 lg:p-10">
+          <div className="flex-1 flex items-center justify-center">
+            <div className="w-full max-w-md bg-white border border-slate-200/90 rounded-2xl shadow-xl shadow-slate-900/5 p-6 sm:p-8">
+              {/* Integrated Device Status Pill */}
+              <div className="flex items-center justify-between gap-2 pb-4 mb-5 border-b border-slate-100">
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
+                    exambroMode
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      : 'bg-slate-100 text-slate-600 border-slate-200'
+                  }`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      exambroMode ? 'bg-emerald-500 animate-pulse' : 'bg-[#1e3a5f]'
+                    }`}
+                  />
+                  <span>{exambroMode ? 'Mode Exambro Aktif' : 'Portal Website'}</span>
+                </span>
 
-            {/* Above-the-fold Hero Wrapper */}
-            <div className="relative w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 min-h-[calc(100vh-64px)] flex items-center">
-              <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
-                {/* Kolom Kiri */}
-                <div className="lg:col-span-6 space-y-4">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#1e3a5f] text-white text-[10px] sm:text-[11px] font-bold tracking-wider uppercase shadow-sm">
-                    <span className="w-1.5 h-1.5 rounded-full bg-sky-300 animate-pulse" />
-                    SISTEM PENILAIAN AKADEMIK CBT ONLINE
-                  </div>
+                {!exambroMode && (
+                  <button
+                    type="button"
+                    onClick={() => setShowGuide(true)}
+                    className="sm:hidden inline-flex items-center gap-1 text-[11px] font-semibold text-[#1e3a5f]"
+                  >
+                    <HelpCircle className="w-3.5 h-3.5" />
+                    <span>Panduan</span>
+                  </button>
+                )}
+              </div>
 
-                  <div className="space-y-3">
-                    <h1 className="text-3xl md:text-4xl lg:text-5xl font-black text-[#1e3a5f] tracking-tight leading-[1.08]">
-                      SIPENA SMAM 18
-                    </h1>
-                    <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-xl">
-                      Platform pelaksanaan ujian berbasis komputer resmi SMA Muhammadiyah 18 Jakarta
-                      yang dirancang{' '}
-                      <span className="font-semibold text-slate-800">
-                        stabil, aman, dan terintegrasi
-                      </span>{' '}
-                      dengan perlindungan anti-tab, mode kiosk, serta sinkronisasi jawaban otomatis.
+              {/* VIEW: LOGIN PESERTA */}
+              {(view === 'login' || view === 'landing') && (
+                <>
+                  <div className="mb-5">
+                    <h2 className="text-xl sm:text-2xl font-black text-[#1e3a5f] tracking-tight leading-tight">
+                      Login Peserta Ujian
+                    </h2>
+                    <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                      Masukkan data peserta untuk memulai sesi ujian
                     </p>
                   </div>
 
-                  {/* 2 Tombol CTA Sejajar */}
-                  <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                  <form onSubmit={handleLoginSubmit} className="space-y-3.5">
+                    <div>
+                      <label
+                        htmlFor="login-nisn"
+                        className="block text-xs font-semibold text-slate-700 mb-1.5"
+                      >
+                        NISN / No. Peserta
+                      </label>
+                      <input
+                        id="login-nisn"
+                        type="text"
+                        required
+                        value={nisn}
+                        onChange={(e) => setNisn(e.target.value)}
+                        placeholder="Contoh: 0081234567"
+                        className="w-full h-10 px-3.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-[#1e3a5f]/15 focus:border-[#1e3a5f] transition-all"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="login-tingkat"
+                        className="block text-xs font-semibold text-slate-700 mb-1.5"
+                      >
+                        Tingkat
+                      </label>
+                      <div className="relative">
+                        <select
+                          id="login-tingkat"
+                          required
+                          value={tingkat}
+                          onChange={(e) => setTingkat(e.target.value)}
+                          className="w-full h-10 appearance-none pl-3.5 pr-9 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-4 focus:ring-[#1e3a5f]/15 focus:border-[#1e3a5f] transition-all cursor-pointer"
+                        >
+                          <option value="">-- Pilih Tingkat --</option>
+                          {levels.map((l) => (
+                            <option key={l} value={l}>
+                              {l}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label
+                          htmlFor="login-kelas"
+                          className="block text-xs font-semibold text-slate-700 mb-1.5"
+                        >
+                          Kelas
+                        </label>
+                        <div className="relative">
+                          <select
+                            id="login-kelas"
+                            required
+                            disabled={!tingkat}
+                            value={kelas}
+                            onChange={(e) => setKelas(e.target.value)}
+                            className="w-full h-10 appearance-none pl-3.5 pr-9 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed focus:outline-none focus:ring-4 focus:ring-[#1e3a5f]/15 focus:border-[#1e3a5f] transition-all cursor-pointer"
+                          >
+                            <option value="">-- Pilih Kelas --</option>
+                            {classes.map((c) => (
+                              <option key={c} value={c}>
+                                {c}
+                              </option>
+                            ))}
+                          </select>
+                          <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="login-mapel"
+                          className="block text-xs font-semibold text-slate-700 mb-1.5"
+                        >
+                          Mata Pelajaran
+                        </label>
+                        <div className="relative">
+                          <select
+                            id="login-mapel"
+                            required
+                            disabled={!tingkat}
+                            value={mapel}
+                            onChange={(e) => setMapel(e.target.value)}
+                            className="w-full h-10 appearance-none pl-3.5 pr-9 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed focus:outline-none focus:ring-4 focus:ring-[#1e3a5f]/15 focus:border-[#1e3a5f] transition-all cursor-pointer"
+                          >
+                            <option value="">-- Pilih Mapel --</option>
+                            {subjects.map((s) => (
+                              <option key={s} value={s}>
+                                {s}
+                              </option>
+                            ))}
+                          </select>
+                          <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                        </div>
+                      </div>
+                    </div>
+
                     <button
-                      type="button"
-                      onClick={() => setView('login')}
-                      className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#1e3a5f] hover:bg-[#162d4a] text-white font-bold text-sm shadow-md shadow-[#1e3a5f]/20 transition-all cursor-pointer"
+                      type="submit"
+                      disabled={loadingLogin}
+                      className="w-full mt-2 h-11 rounded-lg bg-[#1e3a5f] hover:bg-[#162d4a] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md shadow-[#1e3a5f]/20 transition-all disabled:opacity-60 cursor-pointer"
                     >
-                      <PlayCircle className="w-4 h-4" />
-                      <span>Mulai Ujian</span>
+                      <span>{loadingLogin ? 'Memverifikasi...' : 'Lanjut ke Konfirmasi Tes'}</span>
                       <ArrowRight className="w-4 h-4" />
                     </button>
+                  </form>
 
-                    <button
-                      type="button"
-                      onClick={() => setShowGuide(true)}
-                      className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white hover:bg-slate-50 text-slate-700 hover:text-blue-900 border border-slate-300 font-semibold text-sm shadow-xs transition-colors cursor-pointer"
-                    >
-                      <HelpCircle className="w-4 h-4 text-slate-500" />
-                      <span>Panduan Peserta</span>
-                    </button>
-                  </div>
-
-                  {/* 3 Kartu Metrik Ringkas */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2">
-                    <div className="bg-white rounded-xl border border-slate-200/90 p-3 shadow-xs hover:border-blue-200 transition-colors">
-                      <div className="flex items-center gap-1.5 text-blue-700 mb-1">
-                        <Cpu className="w-3.5 h-3.5 shrink-0" />
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                          Konkurensi
-                        </span>
-                      </div>
-                      <p className="text-lg font-black text-slate-900 leading-tight">100+</p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">Uji simultan stabil</p>
-                    </div>
-
-                    <div className="bg-white rounded-xl border border-slate-200/90 p-3 shadow-xs hover:border-blue-200 transition-colors">
-                      <div className="flex items-center gap-1.5 text-emerald-600 mb-1">
-                        <Lock className="w-3.5 h-3.5 shrink-0" />
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                          Keamanan
-                        </span>
-                      </div>
-                      <p className="text-lg font-black text-slate-900 leading-tight">Anti-Tab</p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">Kunci otomatis &amp; watermark</p>
-                    </div>
-
-                    <div className="bg-white rounded-xl border border-slate-200/90 p-3 shadow-xs hover:border-blue-200 transition-colors">
-                      <div className="flex items-center gap-1.5 text-indigo-600 mb-1">
-                        <Database className="w-3.5 h-3.5 shrink-0" />
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                          Sync
-                        </span>
-                      </div>
-                      <p className="text-lg font-black text-slate-900 leading-tight">Local-First</p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">Hemat kuota database</p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Kolom Kanan: Interactive Preview Card (Compact) */}
-                <div className="lg:col-span-6">
-                  <div className="rounded-2xl bg-white border border-slate-200/90 shadow-xl shadow-slate-300/40 overflow-hidden">
-                    {/* Window Chrome */}
-                    <div className="flex items-center gap-2.5 px-3.5 py-2 bg-slate-100/90 border-b border-slate-200">
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <span className="w-2.5 h-2.5 rounded-full bg-rose-400" />
-                        <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
-                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
-                      </div>
-                      <div className="flex-1 bg-white border border-slate-200 rounded-md px-2.5 py-0.5 text-[10px] font-mono text-slate-500 truncate flex items-center gap-1.5">
-                        <Lock className="w-2.5 h-2.5 text-emerald-600 shrink-0" />
-                        <span className="truncate">sipena.smam18.sch.id/ruang-ujian</span>
-                      </div>
-                      <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-bold uppercase tracking-wider">
-                        Live Preview
-                      </span>
-                    </div>
-
-                    {/* Preview Body */}
-                    <div className="p-3.5 sm:p-4 space-y-3">
-                      {/* Header Soal & Timer */}
-                      <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-900 text-white text-[10px] font-bold tracking-wider uppercase whitespace-nowrap">
-                            SOAL NO. 15
-                          </span>
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-semibold whitespace-nowrap">
-                            Menjodohkan
-                          </span>
-                        </div>
-
-                        <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-amber-50 border border-amber-200/80 text-amber-800 font-mono text-xs font-bold tabular-nums shrink-0">
-                          <Clock className="w-3 h-3 text-amber-600 shrink-0" />
-                          <span>{formatTimer(previewSeconds)}</span>
-                        </div>
-                      </div>
-
-                      {/* Instruksi Soal */}
-                      <p className="text-xs text-slate-700 leading-snug font-medium">
-                        Pasangkan besaran fisika berikut dengan satuan SI yang tepat:
-                      </p>
-
-                      {/* Daftar Chip Jawaban Kanan */}
-                      <div className="space-y-1">
-                        <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
-                          Tarik (drag) atau ketuk satuan SI, lalu letakkan di kotak pasangan
-                        </p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {MATCHING_CHIPS.map((chip) => {
-                            const isActive = activeChip === chip;
-                            const isDragging = draggedChip === chip;
-                            const isUsed = usedChips.has(chip);
-                            return (
-                              <button
-                                key={chip}
-                                type="button"
-                                draggable={true}
-                                onDragStart={(e) => handleChipDragStart(e, chip)}
-                                onDragEnd={handleChipDragEnd}
-                                onClick={() => setActiveChip(isActive ? null : chip)}
-                                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-bold transition-all select-none cursor-grab active:cursor-grabbing ${isDragging
-                                  ? 'opacity-50 scale-95 bg-blue-100 border-blue-400 text-blue-800'
-                                  : isActive
-                                    ? 'bg-blue-700 border-blue-700 text-white shadow-sm ring-2 ring-blue-200'
-                                    : isUsed
-                                      ? 'bg-slate-100 border-slate-200 text-slate-400 hover:border-slate-300 hover:text-slate-600'
-                                      : 'bg-white border-blue-200 text-blue-800 hover:bg-blue-50 hover:border-blue-400 shadow-2xs'
-                                  }`}
-                              >
-                                <GripVertical
-                                  className={`w-3 h-3 shrink-0 ${isActive ? 'text-blue-200' : 'text-slate-400'
-                                    }`}
-                                />
-                                <span>{chip}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      {/* Premis Kiri & Kotak Pasangan */}
-                      <div className="space-y-1.5">
-                        {MATCHING_ITEMS.map((item) => {
-                          const assigned = matches[item.id];
-                          const isCorrect = assigned === item.correct;
-                          const isWrong = Boolean(assigned) && !isCorrect;
-                          const isDragOver = dragOverItem === item.id;
-                          return (
-                            <div
-                              key={item.id}
-                              className={`flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 px-3 py-1.5 rounded-lg border transition-all ${isDragOver
-                                ? 'bg-blue-50/70 border-blue-300'
-                                : isCorrect
-                                  ? 'bg-emerald-50/90 border-emerald-300'
-                                  : isWrong
-                                    ? 'bg-rose-50/70 border-rose-200'
-                                    : 'bg-slate-50/80 border-slate-200'
-                                }`}
-                            >
-                              <span className="text-xs font-semibold text-slate-800">
-                                {item.label}
-                              </span>
-
-                              <button
-                                type="button"
-                                onClick={() => handleAssignMatch(item.id)}
-                                onDragOver={(e) => handleSlotDragOver(e, item.id)}
-                                onDragLeave={() => handleSlotDragLeave(item.id)}
-                                onDrop={(e) => handleSlotDrop(e, item.id)}
-                                className={`w-full sm:w-44 min-h-[32px] px-2.5 py-1 rounded-md border text-[11px] font-bold flex items-center justify-between gap-1.5 transition-all cursor-pointer ${isDragOver
-                                  ? 'bg-blue-50 border-2 border-dashed border-blue-500 text-blue-700'
-                                  : isCorrect
-                                    ? 'bg-emerald-100/80 border-emerald-400 text-emerald-900'
-                                    : isWrong
-                                      ? 'bg-white border-rose-300 text-rose-700 hover:bg-rose-50'
-                                      : 'bg-white border-dashed border-slate-300 text-slate-400 hover:border-blue-400 hover:text-slate-500'
-                                  }`}
-                              >
-                                {assigned ? (
-                                  <span className="truncate">{assigned}</span>
-                                ) : (
-                                  <span className="inline-flex items-center gap-1 font-medium truncate">
-                                    <ArrowRight className="w-3 h-3 shrink-0 opacity-70" />
-                                    <span>Tarik jawaban ke sini</span>
-                                  </span>
-                                )}
-                                {isCorrect && (
-                                  <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
-                                )}
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </div>
-
-                      {/* Feedback Ringkas & Reset Preview */}
-                      <div className="flex items-center justify-between gap-2 pt-0.5 min-h-[24px] text-[11px]">
-                        <span
-                          className={`font-semibold ${correctCount === MATCHING_ITEMS.length
-                            ? 'text-emerald-700'
-                            : 'text-slate-500'
-                            }`}
-                        >
-                          {correctCount === MATCHING_ITEMS.length
-                            ? 'Hebat! Semua pasangan sudah benar.'
-                            : `Pasangan benar: ${correctCount} / ${MATCHING_ITEMS.length}`}
-                        </span>
-
-                        {filledCount > 0 ? (
-                          <button
-                            type="button"
-                            onClick={handleResetPreview}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold text-slate-600 hover:text-blue-700 hover:bg-blue-50 border border-slate-200 transition-colors shrink-0 cursor-pointer"
-                          >
-                            <RotateCcw className="w-2.5 h-2.5" />
-                            <span>Reset Preview</span>
-                          </button>
-                        ) : (
-                          <span className="text-[10px] text-slate-400 hidden sm:inline">
-                            Klik pasangan untuk melepas
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Status Bar Bawah Kartu */}
-                    <div className="px-3.5 py-2 bg-[#1e3a5f] text-slate-100 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono">
-                      <div className="flex items-center gap-3 flex-wrap">
-                        <span className="inline-flex items-center gap-1.5">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                          <span>Kiosk: Aktif</span>
-                        </span>
-                        <span className="inline-flex items-center gap-1.5">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                          <span>Anti-Blur: Aktif</span>
-                        </span>
-                        <span className="inline-flex items-center gap-1.5">
-                          <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
-                          <span>Sync: Siap</span>
-                        </span>
-                      </div>
-                      <span className="text-slate-400 hidden sm:inline">SIPENA</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Panel: Akses Ujian Sesuai Perangkat (Di bawah lipatan / below-the-fold) */}
-            <div className="relative bg-slate-50/90 border-t border-slate-200/80">
-              <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
-                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-5">
-                  <div>
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-blue-800 border border-blue-200/80 text-[11px] font-bold uppercase tracking-wider mb-2">
-                      <ShieldCheck className="w-3.5 h-3.5" />
-                      <span>Mode Ujian Terkunci</span>
-                    </span>
-                    <h2 className="text-xl sm:text-2xl font-black text-blue-950 tracking-tight">
-                      Akses Ujian Sesuai Perangkat
-                    </h2>
-                    <p className="text-xs sm:text-sm text-slate-600 mt-1">
-                      Pilih aplikasi pengaman sesuai perangkat Anda untuk memulai ujian dengan mode kiosk penuh.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {/* Card 1: Android (Exambro APK) */}
-                  <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs hover:border-emerald-300 hover:shadow-md transition-all flex flex-col justify-between gap-4">
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/70 flex items-center justify-center shrink-0">
-                          <Smartphone className="w-5 h-5" />
-                        </div>
-                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[10px] font-bold uppercase tracking-wider">
-                          Android
-                        </span>
-                      </div>
-                      <div>
-                        <h3 className="text-sm sm:text-base font-black text-slate-900">
-                          Android (Exambro APK)
-                        </h3>
-                        <p className="text-xs text-slate-600 leading-relaxed mt-1">
-                          Gunakan aplikasi resmi <strong>SIPENA Exambro</strong> dengan fitur kunci layar, anti-screenshot, dan alarm peringatan otomatis.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="space-y-2 pt-2 border-t border-slate-100">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setNotice({
-                            title: 'Unduh SIPENA Exambro (Android APK)',
-                            message:
-                              'Silakan minta file installer SIPENA-Exambro.apk terbaru kepada Panitia / Proktor Ujian sekolah.\n\nSetelah terpasang, buka aplikasi SIPENA Exambro dan ikuti petunjuk pengawas untuk mengaktifkan mode kunci layar.',
-                          })
-                        }
-                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                  {/* Tautan kecil menuju Panel Admin / Guru (hanya website biasa) */}
+                  {!exambroMode && (
+                    <div className="mt-5 pt-4 border-t border-slate-100 text-center">
+                      <Link
+                        href="/admin"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#1e3a5f] transition-colors"
                       >
-                        <Download className="w-4 h-4 shrink-0" />
-                        <span>Info / Unduh Exambro APK</span>
-                      </button>
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                        <span>Masuk ke Panel Admin &amp; Guru</span>
+                      </Link>
                     </div>
-                  </div>
-
-                  {/* Card 2: iPhone / iPad (iOS & iPadOS) */}
-                  <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs hover:border-blue-300 hover:shadow-md transition-all flex flex-col justify-between gap-4">
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 border border-blue-200/70 flex items-center justify-center shrink-0">
-                          <Tablet className="w-5 h-5" />
-                        </div>
-                        <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/80 text-[10px] font-bold uppercase tracking-wider">
-                          iOS / iPadOS
-                        </span>
-                      </div>
-                      <div>
-                        <h3 className="text-sm sm:text-base font-black text-slate-900">
-                          iPhone / iPad
-                        </h3>
-                        <p className="text-xs text-slate-600 leading-relaxed mt-1">
-                          Pasang <strong>Safe Exam Browser</strong> dari App Store, lalu buka file konfigurasi <code>.seb</code> di bawah untuk langsung masuk ujian.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="space-y-2 pt-2 border-t border-slate-100">
-                      <a
-                        href="https://apps.apple.com/app/safeexambrowser/id1155002964"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-colors"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                        <span>Buka App Store (SEB)</span>
-                      </a>
-                      <a
-                        href="/sipena-exam.seb"
-                        download="sipena-exam.seb"
-                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold shadow-xs transition-colors"
-                      >
-                        <Download className="w-4 h-4 shrink-0" />
-                        <span>Unduh Konfigurasi SEB (.seb)</span>
-                      </a>
-                    </div>
-                  </div>
-
-                  {/* Card 3: Laptop / PC (Windows & Mac) */}
-                  <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs hover:border-indigo-300 hover:shadow-md transition-all flex flex-col justify-between gap-4">
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200/70 flex items-center justify-center shrink-0">
-                          <Laptop className="w-5 h-5" />
-                        </div>
-                        <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-[10px] font-bold uppercase tracking-wider">
-                          Windows / Mac
-                        </span>
-                      </div>
-                      <div>
-                        <h3 className="text-sm sm:text-base font-black text-slate-900">
-                          Laptop / PC (Windows &amp; Mac)
-                        </h3>
-                        <p className="text-xs text-slate-600 leading-relaxed mt-1">
-                          Unduh <strong>Safe Exam Browser</strong> resmi, kemudian klik dua kali file <code>.seb</code> untuk masuk ke mode fullscreen terkunci.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="space-y-2 pt-2 border-t border-slate-100">
-                      <a
-                        href="https://safeexambrowser.org/download_en.html"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-colors"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                        <span>Download SEB Resmi</span>
-                      </a>
-                      <a
-                        href="/sipena-exam.seb"
-                        download="sipena-exam.seb"
-                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold shadow-xs transition-colors"
-                      >
-                        <Download className="w-4 h-4 shrink-0" />
-                        <span>Unduh Konfigurasi SEB (.seb)</span>
-                      </a>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-        )}
-
-        {/* Student Login Form View */}
-        {view === 'login' && (
-          <section className="relative flex-1 flex items-center justify-center px-4 py-4 sm:py-5 bg-gradient-to-b from-white via-slate-50 to-blue-50/40 overflow-hidden">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-[radial-gradient(#cbd5e1_0.8px,transparent_0.8px)] [background-size:24px_24px] opacity-35"
-            />
-
-            <div className="relative w-full max-w-md bg-white rounded-3xl shadow-xl shadow-slate-200/70 border border-slate-200/90 overflow-hidden">
-              {/* Top Accent Bar */}
-              <div className="h-1.5 w-full bg-gradient-to-r from-blue-950 via-blue-700 to-indigo-600" />
-
-              <div className="p-5 sm:p-6">
-                {/* Top Corner Back Button (hanya di website biasa) */}
-                <div className="flex items-center justify-between mb-3.5">
-                  {!exambroMode ? (
-                    <button
-                      type="button"
-                      onClick={() => setView('landing')}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold text-slate-600 hover:text-blue-900 bg-slate-50 hover:bg-blue-50 border border-slate-200/80 transition-colors cursor-pointer"
-                    >
-                      <ArrowLeft className="w-3.5 h-3.5" />
-                      <span>Kembali ke Beranda</span>
-                    </button>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[10px] font-bold uppercase tracking-wider">
-                      <ShieldCheck className="w-3.5 h-3.5" />
-                      Mode Exambro
-                    </span>
                   )}
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 text-[10px] font-bold uppercase tracking-wider">
-                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-600" />
-                    Peserta
-                  </span>
-                </div>
+                </>
+              )}
 
-                <div className="text-center mb-4">
-                  <div className="w-11 h-11 rounded-xl bg-[#1e3a5f] text-white flex items-center justify-center mx-auto mb-2.5 shadow-md shadow-[#1e3a5f]/20">
-                    <BookOpen className="w-5 h-5" />
-                  </div>
-                  <h2 className="text-xl sm:text-2xl font-black text-[#1e3a5f] tracking-tight leading-tight">
-                    Login Peserta Ujian
-                  </h2>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Masukkan data peserta dengan benar untuk memulai ujian
-                  </p>
-                </div>
-
-                <form onSubmit={handleLoginSubmit} className="space-y-3">
-                  <div>
-                    <label
-                      htmlFor="login-nisn"
-                      className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1"
-                    >
-                      NISN / No. Peserta
-                    </label>
-                    <input
-                      id="login-nisn"
-                      type="text"
-                      required
-                      value={nisn}
-                      onChange={(e) => setNisn(e.target.value)}
-                      placeholder="Contoh: 0081234567"
-                      className="w-full h-10 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50/60 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-600/10 focus:border-blue-600 transition-all"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="login-tingkat"
-                      className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1"
-                    >
-                      Tingkat
-                    </label>
-                    <div className="relative">
-                      <select
-                        id="login-tingkat"
-                        required
-                        value={tingkat}
-                        onChange={(e) => setTingkat(e.target.value)}
-                        className="w-full h-10 appearance-none pl-3.5 pr-9 py-2 rounded-xl border border-slate-200 bg-slate-50/60 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-600/10 focus:border-blue-600 transition-all cursor-pointer"
-                      >
-                        <option value="">-- Pilih Tingkat --</option>
-                        {levels.map((l) => (
-                          <option key={l} value={l}>
-                            {l}
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+              {/* VIEW: KONFIRMASI PESERTA & TOKEN */}
+              {view === 'confirm' && student && (
+                <div className="space-y-4">
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-[#1e3a5f]/10 text-[#1e3a5f] flex items-center justify-center shrink-0">
+                      <UserCheck className="w-5 h-5" />
                     </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label
-                        htmlFor="login-kelas"
-                        className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1"
-                      >
-                        Kelas
-                      </label>
-                      <div className="relative">
-                        <select
-                          id="login-kelas"
-                          required
-                          disabled={!tingkat}
-                          value={kelas}
-                          onChange={(e) => setKelas(e.target.value)}
-                          className="w-full h-10 appearance-none pl-3.5 pr-9 py-2 rounded-xl border border-slate-200 bg-slate-50/60 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-600/10 focus:border-blue-600 transition-all cursor-pointer"
-                        >
-                          <option value="">-- Pilih Kelas --</option>
-                          {classes.map((c) => (
-                            <option key={c} value={c}>
-                              {c}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="login-mapel"
-                        className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1"
-                      >
-                        Mata Pelajaran
-                      </label>
-                      <div className="relative">
-                        <select
-                          id="login-mapel"
-                          required
-                          disabled={!tingkat}
-                          value={mapel}
-                          onChange={(e) => setMapel(e.target.value)}
-                          className="w-full h-10 appearance-none pl-3.5 pr-9 py-2 rounded-xl border border-slate-200 bg-slate-50/60 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-600/10 focus:border-blue-600 transition-all cursor-pointer"
-                        >
-                          <option value="">-- Pilih Mapel --</option>
-                          {subjects.map((s) => (
-                            <option key={s} value={s}>
-                              {s}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
-                      </div>
-                    </div>
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={loadingLogin}
-                    className="w-full mt-1.5 h-10 py-2.5 rounded-xl bg-[#1e3a5f] hover:bg-[#162d4a] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md shadow-[#1e3a5f]/20 transition-all disabled:opacity-60 cursor-pointer"
-                  >
-                    <span>{loadingLogin ? 'Memverifikasi...' : 'Lanjut ke Konfirmasi Tes'}</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                </form>
-              </div>
-            </div>
-          </section>
-        )}
-
-        {/* Confirm Student & Token View */}
-        {view === 'confirm' && student && (
-          <section className="relative flex-1 flex items-center justify-center p-4 sm:p-6 lg:p-8 bg-gradient-to-b from-white via-slate-50 to-blue-50/40 overflow-hidden">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-[radial-gradient(#cbd5e1_0.8px,transparent_0.8px)] [background-size:24px_24px] opacity-35"
-            />
-
-            <div className="relative w-full max-w-lg bg-white rounded-3xl shadow-xl shadow-slate-200/70 border border-slate-200/90 overflow-hidden">
-              {/* Top Accent Bar */}
-              <div className="h-1.5 w-full bg-gradient-to-r from-blue-950 via-blue-700 to-indigo-600" />
-
-              <div className="p-6 sm:p-8">
-                {/* Header */}
-                <div className="flex items-start justify-between gap-3 pb-4 mb-5 border-b border-slate-100">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-700 border border-indigo-100 flex items-center justify-center shrink-0">
-                      <UserCheck className="w-6 h-6" />
-                    </div>
-                    <div className="min-w-0">
-                      <h2 className="text-lg sm:text-xl font-black text-blue-950 tracking-tight leading-tight">
+                      <h2 className="text-lg font-black text-[#1e3a5f] leading-tight">
                         Konfirmasi Data Peserta
                       </h2>
                       <p className="text-xs text-slate-500 mt-0.5">
@@ -1084,192 +610,303 @@ export default function HomePage() {
                       </p>
                     </div>
                   </div>
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[10px] font-bold uppercase tracking-wider shrink-0">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                    Terverifikasi
-                  </span>
-                </div>
 
-                {/* Ringkasan Identitas Siswa */}
-                <div className="bg-slate-50/90 rounded-2xl p-4 sm:p-5 border border-slate-200/80 mb-4 space-y-3.5">
-                  <div className="pb-3 border-b border-slate-200/70">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      Nama Lengkap Peserta
-                    </p>
-                    <p className="text-base sm:text-lg font-extrabold text-slate-900 leading-snug mt-0.5">
-                      {student.nama}
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3 text-sm">
-                    <div className="min-w-0">
+                  <div className="bg-slate-50 rounded-xl p-4 border border-slate-200/80 space-y-2.5 text-xs">
+                    <div className="pb-2 border-b border-slate-200/70">
                       <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        NISN / No. Peserta
+                        Nama Lengkap
                       </p>
-                      <p className="font-mono font-bold text-slate-800 truncate mt-0.5">
-                        {student.nisn}
+                      <p className="text-sm font-extrabold text-slate-900 mt-0.5">
+                        {student.nama}
                       </p>
                     </div>
-                    <div className="min-w-0">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        Kelas / Ruang
-                      </p>
-                      <p className="font-semibold text-slate-800 truncate mt-0.5">
-                        {student.kelas} / {student.ruang}
-                      </p>
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        Mata Pelajaran
-                      </p>
-                      <p className="font-bold text-blue-700 leading-snug mt-0.5">
-                        {student.mataPelajaran}
-                      </p>
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        Alokasi Waktu
-                      </p>
-                      <div className="inline-flex items-center gap-1.5 mt-0.5 px-2.5 py-0.5 rounded-lg bg-blue-50 text-blue-800 border border-blue-200/70 text-xs font-bold">
-                        <Clock className="w-3.5 h-3.5 shrink-0" />
-                        <span>{student.waktuMenit} Menit</span>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div>
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          NISN
+                        </p>
+                        <p className="font-mono font-bold text-slate-800">{student.nisn}</p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          Kelas / Ruang
+                        </p>
+                        <p className="font-semibold text-slate-800">
+                          {student.kelas} / {student.ruang}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          Mata Pelajaran
+                        </p>
+                        <p className="font-bold text-[#1e3a5f]">{student.mataPelajaran}</p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          Waktu
+                        </p>
+                        <p className="inline-flex items-center gap-1 font-bold text-slate-800">
+                          <Clock className="w-3.5 h-3.5 text-[#1e3a5f]" />
+                          {student.waktuMenit} Menit
+                        </p>
                       </div>
                     </div>
                   </div>
-                </div>
 
-                {/* Tata Tertib & Keamanan Ujian (Ringkas) */}
-                <div className="rounded-2xl bg-amber-50/80 border border-amber-200/90 p-3.5 sm:p-4 mb-5">
-                  <div className="flex items-center gap-2 text-amber-900 mb-2">
-                    <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
-                    <span className="text-xs font-bold uppercase tracking-wider">
-                      Tata Tertib &amp; Keamanan Ujian
+                  <div className="rounded-xl bg-amber-50/80 border border-amber-200/90 p-3 text-[11px] text-amber-900 flex items-start gap-2">
+                    <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <span>
+                      Dilarang berpindah tab atau memperkecil layar. Akun akan terkunci otomatis jika terdeteksi pelanggaran.
                     </span>
                   </div>
-                  <ul className="space-y-1 text-xs text-amber-900/90 leading-relaxed list-disc list-inside">
-                    <li>
-                      Dilarang berpindah tab atau memperkecil layar (<span className="font-semibold">akun terkunci otomatis</span>).
-                    </li>
-                    <li>
-                      Jawaban tersimpan otomatis di perangkat (<span className="font-semibold">Local-First</span>) &amp; tersinkronisasi.
-                    </li>
-                    <li>Pastikan koneksi stabil &amp; token sesuai arahan pengawas.</li>
-                  </ul>
+
+                  <form onSubmit={handleStartExam} className="space-y-3">
+                    <div>
+                      <label
+                        htmlFor="confirm-token"
+                        className="flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-700 mb-1.5"
+                      >
+                        <KeyRound className="w-3.5 h-3.5 text-[#1e3a5f]" />
+                        <span>Token Ujian (dari Pengawas)</span>
+                      </label>
+                      <input
+                        id="confirm-token"
+                        type="text"
+                        required
+                        autoComplete="off"
+                        value={token}
+                        onChange={(e) => setToken(e.target.value.toUpperCase())}
+                        placeholder="MASUKKAN TOKEN"
+                        className="w-full h-11 px-4 rounded-lg border-2 border-[#1e3a5f]/25 bg-slate-50 text-center text-base font-black font-mono uppercase tracking-[0.25em] text-[#1e3a5f] placeholder:text-slate-400 placeholder:text-xs placeholder:tracking-widest focus:bg-white focus:border-[#1e3a5f] focus:ring-4 focus:ring-[#1e3a5f]/15 focus:outline-none transition-all"
+                      />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStudent(null);
+                          setToken('');
+                          setView('login');
+                        }}
+                        className="px-4 h-10 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50 flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <LogOut className="w-3.5 h-3.5" />
+                        <span>Kembali</span>
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={loadingToken}
+                        className="flex-1 h-10 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition-all disabled:opacity-60 cursor-pointer"
+                      >
+                        <PlayCircle className="w-4 h-4" />
+                        <span>{loadingToken ? 'Menyiapkan...' : 'Mulai Ujian'}</span>
+                      </button>
+                    </div>
+                  </form>
                 </div>
+              )}
 
-                {/* Form Token */}
-                <form onSubmit={handleStartExam} className="space-y-4">
-                  <div>
-                    <label
-                      htmlFor="confirm-token"
-                      className="flex items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-600 mb-2"
-                    >
-                      <KeyRound className="w-3.5 h-3.5 text-blue-700" />
-                      <span>Token Ujian (dari Pengawas / Proktor)</span>
-                    </label>
-                    <input
-                      id="confirm-token"
-                      type="text"
-                      required
-                      autoComplete="off"
-                      value={token}
-                      onChange={(e) => setToken(e.target.value.toUpperCase())}
-                      placeholder="MASUKKAN TOKEN"
-                      className="w-full px-4 py-3.5 sm:py-4 rounded-2xl border-2 border-blue-200 bg-blue-50/40 text-center text-lg sm:text-xl font-black font-mono uppercase tracking-[0.28em] text-blue-950 placeholder:text-slate-400 placeholder:font-semibold placeholder:text-xs placeholder:tracking-widest focus:bg-white focus:border-blue-700 focus:ring-4 focus:ring-blue-600/15 focus:outline-none transition-all"
-                    />
+              {/* VIEW: UJIAN SELESAI */}
+              {view === 'finished' && finishResult && (
+                <div className="text-center space-y-4">
+                  <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center mx-auto">
+                    <CheckCircle2 className="w-8 h-8" />
                   </div>
-
-                  <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2.5 pt-1">
+                  <div>
+                    <h2 className="text-xl font-black text-slate-900">Ujian Selesai!</h2>
+                    <p className="text-xs text-slate-500 mt-1">
+                      Terima kasih, jawaban Anda telah berhasil disimpan ke server.
+                    </p>
+                  </div>
+                  <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 text-xs space-y-2">
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Soal Terjawab</span>
+                      <span className="font-bold text-slate-900">
+                        {finishResult.answered} / {finishResult.total}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Nilai Akhir</span>
+                      <span className="font-black text-[#1e3a5f] text-base">
+                        {finishResult.score}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    {finishResult.submitStatus === 'success' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          window.dispatchEvent(new Event('sipena-authorized-exit'));
+                        }}
+                        className="w-full h-10 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+                      >
+                        <LogOut className="w-4 h-4" />
+                        <span>Selesai &amp; Keluar Aplikasi</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
-                        setStudent(null);
-                        setToken('');
                         setView('login');
+                        setStudent(null);
+                        setExamData(null);
+                        setFinishResult(null);
+                        setToken('');
                       }}
-                      className="px-4 py-3.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                      className="w-full h-10 rounded-lg bg-[#1e3a5f] hover:bg-[#162d4a] text-white font-bold text-sm cursor-pointer"
                     >
-                      <LogOut className="w-4 h-4" />
-                      <span>Kembali</span>
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={loadingToken}
-                      className="flex-1 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 transition-all disabled:opacity-60 cursor-pointer"
-                    >
-                      <PlayCircle className="w-5 h-5" />
-                      <span>{loadingToken ? 'Menyiapkan Soal...' : 'MULAI MENGERJAKAN UJIAN'}</span>
+                      {exambroMode ? 'Kembali ke Login Peserta' : 'Login Peserta Lain'}
                     </button>
                   </div>
-                </form>
-              </div>
+                </div>
+              )}
             </div>
-          </section>
-        )}
+          </div>
 
-        {/* Finished View */}
-        {view === 'finished' && finishResult && (
-          <div className="flex-1 flex items-center justify-center p-4 sm:p-6 bg-gradient-to-br from-slate-50 via-blue-50/40 to-slate-100">
-            <div className="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200 p-8 text-center">
-              <div className="w-16 h-16 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-4">
-                <CheckCircle2 className="w-9 h-9" />
-              </div>
-              <h2 className="text-xl font-bold text-slate-900 mb-2">Ujian Selesai!</h2>
-              <p className="text-sm text-slate-600 mb-6">
-                Terima kasih, jawaban Anda telah berhasil disimpan ke server.
+          {/* Minimalist Official Footer */}
+          <footer className="pt-6 text-center text-[11px] text-slate-400">
+            &copy; 2026 SIPENA &mdash; SMA Muhammadiyah 18 Jakarta. Jl. Panjang No. 19, Cipulir, Kebayoran Lama, Jakarta Selatan.
+          </footer>
+        </div>
+      </section>
+
+      {/* BELOW THE FOLD: Akses Ujian Sesuai Perangkat (Hanya Website Biasa) */}
+      {!exambroMode && (
+        <section
+          id="unduh-aplikasi"
+          className="bg-white border-t border-slate-200/90 py-12"
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="mb-6">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#1e3a5f]/10 text-[#1e3a5f] text-[11px] font-bold uppercase tracking-wider mb-2">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Mode Ujian Terkunci</span>
+              </span>
+              <h2 className="text-xl sm:text-2xl font-black text-[#1e3a5f] tracking-tight">
+                Akses Ujian Sesuai Perangkat
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                Pilih aplikasi pengaman sesuai perangkat Anda untuk memulai ujian dengan mode kiosk penuh.
               </p>
-              <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 mb-6 text-sm space-y-1.5">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Soal Terjawab</span>
-                  <span className="font-bold text-slate-900">
-                    {finishResult.answered} / {finishResult.total}
-                  </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {/* Android */}
+              <div className="bg-slate-50/70 rounded-2xl border border-slate-200/90 p-5 flex flex-col justify-between gap-4 hover:border-emerald-300 transition-colors">
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/70 flex items-center justify-center">
+                      <Smartphone className="w-5 h-5" />
+                    </div>
+                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[10px] font-bold uppercase tracking-wider">
+                      Android
+                    </span>
+                  </div>
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900">
+                    Android (Exambro APK)
+                  </h3>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    Aplikasi resmi <strong>SIPENA Exambro</strong> dengan kunci layar, anti-screenshot, dan alarm peringatan otomatis.
+                  </p>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Nilai Akhir</span>
-                  <span className="font-bold text-blue-700 text-base">{finishResult.score}</span>
-                </div>
-              </div>
-              <div className="space-y-2.5">
-                {finishResult.submitStatus === 'success' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      window.dispatchEvent(new Event('sipena-authorized-exit'));
-                    }}
-                    className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 cursor-pointer"
-                  >
-                    <LogOut className="w-4 h-4" />
-                    <span>Selesai &amp; Keluar Aplikasi</span>
-                  </button>
-                )}
                 <button
                   type="button"
-                  onClick={() => {
-                    setView(exambroMode ? 'login' : 'landing');
-                    setStudent(null);
-                    setExamData(null);
-                    setFinishResult(null);
-                    setToken('');
-                  }}
-                  className="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm cursor-pointer"
+                  onClick={() =>
+                    setNotice({
+                      title: 'Unduh SIPENA Exambro (Android APK)',
+                      message:
+                        'Silakan minta file installer SIPENA-Exambro.apk terbaru kepada Panitia / Proktor Ujian sekolah.\n\nSetelah terpasang, buka aplikasi SIPENA Exambro dan ikuti petunjuk pengawas untuk mengaktifkan mode kunci layar.',
+                    })
+                  }
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors cursor-pointer"
                 >
-                  {exambroMode ? 'Kembali ke Login Peserta' : 'Kembali ke Beranda'}
+                  <Download className="w-4 h-4" />
+                  <span>Info / Unduh Exambro APK</span>
                 </button>
+              </div>
+
+              {/* iPhone / iPad */}
+              <div className="bg-slate-50/70 rounded-2xl border border-slate-200/90 p-5 flex flex-col justify-between gap-4 hover:border-blue-300 transition-colors">
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <div className="w-10 h-10 rounded-xl bg-[#1e3a5f]/10 text-[#1e3a5f] flex items-center justify-center">
+                      <Tablet className="w-5 h-5" />
+                    </div>
+                    <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/80 text-[10px] font-bold uppercase tracking-wider">
+                      iOS / iPadOS
+                    </span>
+                  </div>
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900">
+                    iPhone / iPad
+                  </h3>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    Pasang <strong>Safe Exam Browser</strong> dari App Store, lalu buka file konfigurasi <code>.seb</code> di bawah.
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <a
+                    href="https://apps.apple.com/app/safeexambrowser/id1155002964"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold transition-colors"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>Buka App Store (SEB)</span>
+                  </a>
+                  <a
+                    href="/sipena-exam.seb"
+                    download="sipena-exam.seb"
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#1e3a5f] hover:bg-[#162d4a] text-white text-xs font-bold transition-colors"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Unduh Konfigurasi SEB (.seb)</span>
+                  </a>
+                </div>
+              </div>
+
+              {/* Laptop / PC */}
+              <div className="bg-slate-50/70 rounded-2xl border border-slate-200/90 p-5 flex flex-col justify-between gap-4 hover:border-indigo-300 transition-colors">
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200/70 flex items-center justify-center">
+                      <Laptop className="w-5 h-5" />
+                    </div>
+                    <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-[10px] font-bold uppercase tracking-wider">
+                      Windows / Mac
+                    </span>
+                  </div>
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900">
+                    Laptop / PC (Windows &amp; Mac)
+                  </h3>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    Unduh <strong>Safe Exam Browser</strong> resmi, kemudian klik dua kali file <code>.seb</code> untuk masuk mode terkunci.
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <a
+                    href="https://safeexambrowser.org/download_en.html"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold transition-colors"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>Download SEB Resmi</span>
+                  </a>
+                  <a
+                    href="/sipena-exam.seb"
+                    download="sipena-exam.seb"
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#1e3a5f] hover:bg-[#162d4a] text-white text-xs font-bold transition-colors"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Unduh Konfigurasi SEB (.seb)</span>
+                  </a>
+                </div>
               </div>
             </div>
           </div>
-        )}
-      </main>
-
-      {/* 3. Footer Resmi Sekolah */}
-      <footer className="bg-white border-t border-slate-200/90 py-4">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <p className="text-xs font-medium text-slate-600">
-            &copy; 2026 SIPENA &mdash; SMA Muhammadiyah 18 Jakarta. Jl. Panjang No. 19, Cipulir, Kebayoran Lama, Jakarta Selatan.
-          </p>
-        </div>
-      </footer>
+        </section>
+      )}
 
       {/* Guide Modal */}
       {showGuide && (
@@ -1277,7 +914,7 @@ export default function HomePage() {
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200">
             <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
+                <div className="w-9 h-9 rounded-xl bg-[#1e3a5f]/10 text-[#1e3a5f] flex items-center justify-center">
                   <HelpCircle className="w-5 h-5" />
                 </div>
                 <div>
@@ -1295,48 +932,21 @@ export default function HomePage() {
               </button>
             </div>
 
-            <ol className="space-y-3 text-sm text-slate-600 mb-6 list-decimal list-inside">
-              <li>
-                Pastikan perangkat terhubung dengan jaringan internet stabil dan daya baterai
-                mencukupi.
-              </li>
-              <li>
-                Klik <strong className="text-slate-800">Mulai Ujian</strong>, lalu masukkan NISN /
-                No. Peserta, Tingkat, Kelas, dan Mata Pelajaran yang sesuai.
-              </li>
-              <li>
-                Periksa data konfirmasi peserta, kemudian masukkan{' '}
-                <strong className="text-slate-800">Token Ujian</strong> dari pengawas atau proktor.
-              </li>
-              <li>
-                Selama ujian berlangsung, <strong className="text-rose-600">jangan berpindah tab</strong>,
-                memperkecil layar, atau membuka aplikasi lain karena sistem akan mengunci akun secara
-                otomatis.
-              </li>
-              <li>
-                Jawaban tersimpan otomatis secara lokal (<strong className="text-slate-800">Local-First</strong>)
-                dan disinkronkan ke server saat ujian selesai.
-              </li>
+            <ol className="space-y-2.5 text-sm text-slate-600 mb-6 list-decimal list-inside">
+              <li>Pastikan koneksi internet stabil dan daya baterai mencukupi.</li>
+              <li>Masukkan NISN / No. Peserta, Tingkat, Kelas, dan Mata Pelajaran yang sesuai.</li>
+              <li>Periksa data konfirmasi peserta, lalu masukkan <strong>Token Ujian</strong> dari pengawas.</li>
+              <li>Selama ujian, <strong className="text-rose-600">jangan berpindah tab</strong> atau memperkecil layar karena akun akan terkunci otomatis.</li>
+              <li>Jawaban tersimpan otomatis secara lokal (<em>Local-First</em>) dan dikirim ke server saat selesai.</li>
             </ol>
 
-            <div className="flex items-center justify-end gap-2">
+            <div className="flex justify-end">
               <button
                 type="button"
                 onClick={() => setShowGuide(false)}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
+                className="px-5 py-2 rounded-lg bg-[#1e3a5f] hover:bg-[#162d4a] text-white text-sm font-bold cursor-pointer"
               >
-                Tutup
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowGuide(false);
-                  setView('login');
-                }}
-                className="px-5 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-bold flex items-center gap-1.5 cursor-pointer"
-              >
-                <span>Lanjut Login</span>
-                <ArrowRight className="w-4 h-4" />
+                Mengerti
               </button>
             </div>
           </div>
@@ -1348,8 +958,9 @@ export default function HomePage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
             <h3
-              className={`text-lg font-bold mb-2 ${notice.danger ? 'text-rose-600' : 'text-slate-900'
-                }`}
+              className={`text-lg font-bold mb-2 ${
+                notice.danger ? 'text-rose-600' : 'text-slate-900'
+              }`}
             >
               {notice.title}
             </h3>
@@ -1357,7 +968,7 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => setNotice(null)}
-              className="w-full py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 cursor-pointer"
+              className="w-full py-2.5 rounded-lg bg-[#1e3a5f] hover:bg-[#162d4a] text-white text-sm font-semibold cursor-pointer"
             >
               Tutup
             </button>
