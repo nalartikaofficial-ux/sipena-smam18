@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
+  Check,
   CheckCircle2,
   ChevronDown,
   Clock,
@@ -12,7 +13,6 @@ import {
   HelpCircle,
   KeyRound,
   Laptop,
-  Lock,
   LogOut,
   PlayCircle,
   ShieldAlert,
@@ -301,122 +301,126 @@ export default function HomePage() {
       {/* SPLIT-SCREEN PENUH (Pas 1 Layar Desktop 1366x768 & 1440x900) */}
       <section className="min-h-screen grid grid-cols-1 lg:grid-cols-12">
         {/* PANEL KIRI (lg:col-span-7): Foto Suasana Ujian + Overlay Gradasi Horizontal */}
-        <div
-          className="relative lg:col-span-7 bg-[#0f2138] bg-cover bg-center text-white overflow-hidden flex flex-col justify-between p-6 sm:p-8 lg:p-10 xl:p-12"
-          style={{ backgroundImage: "url('/images/bg-ujian-smam18.jpg')" }}
-        >
+        <div className="relative lg:col-span-7 overflow-hidden bg-[#0f2138] text-white">
+          <img
+            src="/images/bg-ujian-smam18.jpg"
+            alt="Suasana ujian CBT SMA Muhammadiyah 18 Jakarta"
+            className="absolute inset-0 h-full w-full object-cover object-right"
+          />
           {/* Horizontal Dark-to-Transparent Gradient Overlay */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0b192c]/95 via-[#1e3a5f]/75 to-[#1e3a5f]/20"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0b192c]/95 via-[#1e3a5f]/75 to-[#1e3a5f]/15"
           />
 
-          {/* Header Atas: Identitas Resmi */}
-          <div className="relative flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5">
-              <img
-                src="/sipena-logo.jpeg"
-                alt="Logo SIPENA SMA Muhammadiyah 18 Jakarta"
-                className="w-12 h-12 rounded-full object-contain bg-white border-2 border-white/30 shadow-lg shrink-0"
-              />
-              <div className="min-w-0">
-                <p className="text-xs tracking-wider text-slate-300 font-medium uppercase leading-none">
-                  SMA MUHAMMADIYAH 18 JAKARTA
+          <div className="relative z-10 flex h-full flex-col justify-between p-8 xl:p-12">
+            {/* Header Atas: Identitas Resmi */}
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <img
+                  src="/sipena-logo.jpeg"
+                  alt="Logo SIPENA SMA Muhammadiyah 18 Jakarta"
+                  className="w-12 h-12 rounded-full object-contain bg-white border-2 border-white/30 shadow-lg shrink-0"
+                />
+                <div className="min-w-0">
+                  <p className="text-[11px] uppercase tracking-wider text-slate-300 font-medium leading-none">
+                    SMA MUHAMMADIYAH 18 JAKARTA
+                  </p>
+                  <p className="text-2xl font-bold text-white leading-tight mt-0.5">
+                    SIPENA
+                  </p>
+                  <p className="text-xs text-slate-300 truncate">
+                    Sistem Penilaian Digital &bull; Portal CBT Resmi
+                  </p>
+                </div>
+              </div>
+
+              {!exambroMode && (
+                <button
+                  type="button"
+                  onClick={() => setShowGuide(true)}
+                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-sm border border-white/20 text-xs font-semibold text-white transition-colors cursor-pointer"
+                >
+                  <HelpCircle className="w-3.5 h-3.5 text-sky-200" />
+                  <span>Panduan</span>
+                </button>
+              )}
+            </div>
+
+            {/* Konten Tengah */}
+            <div className="my-8 lg:my-0 space-y-5 max-w-xl">
+              <div className="space-y-3">
+                <span className="bg-white/15 backdrop-blur-sm border border-white/20 text-white text-[11px] font-semibold tracking-wide px-3 py-1 rounded-full inline-flex items-center gap-1.5">
+                  <Check className="w-3.5 h-3.5 text-sky-200" />
+                  <span>PLATFORM ASESMEN DIGITAL</span>
+                </span>
+
+                <h1 className="text-3xl xl:text-4xl font-bold text-white leading-tight tracking-tight">
+                  Sistem Penilaian Digital yang Cepat, Aman &amp; Terintegrasi
+                </h1>
+
+                <p className="text-sm text-slate-200 max-w-md leading-relaxed">
+                  Portal ujian resmi SMA Muhammadiyah 18 Jakarta untuk pelaksanaan asesmen harian,
+                  PTS, dan PAS secara tertib dan transparan.
                 </p>
-                <p className="text-2xl font-bold text-white leading-tight mt-0.5">
-                  SIPENA
-                </p>
-                <p className="text-xs text-slate-300 truncate">
-                  Sistem Penilaian Digital &bull; Portal CBT Resmi
-                </p>
+              </div>
+
+              {/* 3 Kartu Fitur Glassmorphism Sejajar */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-lg">
+                <div className="bg-[#0f2138]/55 backdrop-blur-md border border-white/15 rounded-xl p-3 space-y-1.5">
+                  <div className="w-7 h-7 rounded-lg bg-white/15 text-sky-200 flex items-center justify-center">
+                    <ShieldCheck className="w-4 h-4" />
+                  </div>
+                  <p className="text-xs font-bold text-white leading-snug">Keamanan Ujian</p>
+                  <p className="text-[11px] text-slate-200/85 leading-snug">Proteksi Exambro</p>
+                </div>
+
+                <div className="bg-[#0f2138]/55 backdrop-blur-md border border-white/15 rounded-xl p-3 space-y-1.5">
+                  <div className="w-7 h-7 rounded-lg bg-white/15 text-sky-200 flex items-center justify-center">
+                    <CheckCircle2 className="w-4 h-4" />
+                  </div>
+                  <p className="text-xs font-bold text-white leading-snug">Penilaian Akurat</p>
+                  <p className="text-[11px] text-slate-200/85 leading-snug">Koreksi Real-time</p>
+                </div>
+
+                <div className="bg-[#0f2138]/55 backdrop-blur-md border border-white/15 rounded-xl p-3 space-y-1.5">
+                  <div className="w-7 h-7 rounded-lg bg-white/15 text-sky-200 flex items-center justify-center">
+                    <Laptop className="w-4 h-4" />
+                  </div>
+                  <p className="text-xs font-bold text-white leading-snug">Multi-Perangkat</p>
+                  <p className="text-[11px] text-slate-200/85 leading-snug">
+                    Laptop, Tablet &amp; HP
+                  </p>
+                </div>
               </div>
             </div>
 
-            {!exambroMode && (
-              <button
-                type="button"
-                onClick={() => setShowGuide(true)}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-sm border border-white/20 text-xs font-semibold text-white transition-colors cursor-pointer"
-              >
-                <HelpCircle className="w-3.5 h-3.5 text-sky-200" />
-                <span>Panduan</span>
-              </button>
-            )}
-          </div>
-
-          {/* Konten Tengah */}
-          <div className="relative my-8 lg:my-0 space-y-5 max-w-xl">
-            <div className="space-y-3">
-              <span className="bg-white/15 backdrop-blur-sm border border-white/20 text-white text-[11px] font-semibold tracking-wide px-3 py-1 rounded-full inline-flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-sky-200" />
-                <span>PLATFORM ASESMEN DIGITAL</span>
-              </span>
-
-              <h1 className="text-3xl xl:text-4xl font-bold text-white leading-tight tracking-tight">
-                Sistem Penilaian Digital yang Cepat, Aman &amp; Terintegrasi
-              </h1>
-
-              <p className="text-sm text-slate-200 max-w-md leading-relaxed">
-                Portal ujian resmi SMA Muhammadiyah 18 Jakarta untuk pelaksanaan asesmen harian,
-                PTS, dan PAS secara tertib dan transparan.
+            {/* Footer Kiri Bawah */}
+            <div className="space-y-1 pt-2">
+              {!exambroMode ? (
+                <a
+                  href="#unduh-aplikasi"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-white/90 hover:text-white transition-colors"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Unduh Aplikasi Exambro / SEB</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </a>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>Sesi Ujian Terkunci Aktif</span>
+                </span>
+              )}
+              <p className="text-[11px] text-slate-300/80">
+                SMA Muhammadiyah 18 Jakarta
               </p>
             </div>
-
-            {/* 3 Kartu Fitur Glassmorphism Sejajar */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-lg">
-              <div className="bg-[#0f2138]/55 backdrop-blur-md border border-white/15 rounded-xl p-3 space-y-1.5">
-                <div className="w-7 h-7 rounded-lg bg-white/15 text-sky-200 flex items-center justify-center">
-                  <ShieldCheck className="w-4 h-4" />
-                </div>
-                <p className="text-xs font-bold text-white leading-snug">Keamanan Ujian</p>
-                <p className="text-[11px] text-slate-200/85 leading-snug">Proteksi Exambro</p>
-              </div>
-
-              <div className="bg-[#0f2138]/55 backdrop-blur-md border border-white/15 rounded-xl p-3 space-y-1.5">
-                <div className="w-7 h-7 rounded-lg bg-white/15 text-sky-200 flex items-center justify-center">
-                  <CheckCircle2 className="w-4 h-4" />
-                </div>
-                <p className="text-xs font-bold text-white leading-snug">Penilaian Akurat</p>
-                <p className="text-[11px] text-slate-200/85 leading-snug">Koreksi Real-time</p>
-              </div>
-
-              <div className="bg-[#0f2138]/55 backdrop-blur-md border border-white/15 rounded-xl p-3 space-y-1.5">
-                <div className="w-7 h-7 rounded-lg bg-white/15 text-sky-200 flex items-center justify-center">
-                  <Laptop className="w-4 h-4" />
-                </div>
-                <p className="text-xs font-bold text-white leading-snug">Multi-Perangkat</p>
-                <p className="text-[11px] text-slate-200/85 leading-snug">
-                  Laptop, Tablet &amp; HP
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Footer Kiri Bawah */}
-          <div className="relative space-y-1 pt-2">
-            {!exambroMode ? (
-              <a
-                href="#unduh-aplikasi"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-white/90 hover:text-white transition-colors"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Unduh Aplikasi Exambro / SEB</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </a>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Sesi Ujian Terkunci Aktif</span>
-              </span>
-            )}
-            <p className="text-[11px] text-slate-300/80">
-              SMA Muhammadiyah 18 Jakarta
-            </p>
           </div>
         </div>
 
         {/* PANEL KANAN (lg:col-span-5): Latar Bersih + Kartu Login Terpusat */}
-        <div className="lg:col-span-5 bg-slate-50 flex flex-col items-center justify-center p-5 sm:p-8 lg:p-10">
+        <div className="lg:col-span-5 bg-slate-50 flex flex-col items-center justify-center p-6 lg:p-10">
           <div className="bg-white border border-slate-200/80 rounded-2xl shadow-xl shadow-slate-900/5 w-full max-w-md p-6 sm:p-8">
             {/* Badge Status di Tengah Atas */}
             <div className="flex flex-col items-center mb-4">
@@ -566,7 +570,7 @@ export default function HomePage() {
                       href="/admin"
                       className="text-xs font-medium text-slate-500 hover:text-[#1e3a5f] inline-flex items-center gap-1.5 transition-colors"
                     >
-                      <Lock className="w-3.5 h-3.5" />
+                      <KeyRound className="w-3.5 h-3.5" />
                       <span>Portal Admin &amp; Guru</span>
                     </Link>
                   </div>
