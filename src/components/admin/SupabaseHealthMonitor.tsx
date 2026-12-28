@@ -214,7 +214,7 @@ export function SupabaseHealthMonitor() {
             disabled={loading}
             className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-blue-700' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[#1e3a5f]' : ''}`} />
             <span>Refresh</span>
           </button>
 
@@ -222,7 +222,7 @@ export function SupabaseHealthMonitor() {
             href={SUPABASE_OBSERVABILITY_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-blue-900 to-indigo-700 hover:from-blue-950 hover:to-indigo-800 text-white text-xs font-bold shadow-xs transition-all whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1e3a5f] hover:bg-[#162d4a] text-white text-xs font-bold shadow-xs transition-colors whitespace-nowrap"
           >
             <Cpu className="w-3.5 h-3.5 shrink-0" />
             <span>Buka Grafik CPU</span>

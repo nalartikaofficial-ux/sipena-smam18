@@ -113,12 +113,9 @@ export function QuestionEditorModal({
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-3xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200/90 overflow-hidden"
+        className="bg-white rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Accent Bar */}
-        <div className="h-1.5 w-full bg-gradient-to-r from-blue-950 via-blue-700 to-indigo-600 shrink-0" />
-
         {/* Header */}
         <div className="px-5 sm:px-7 py-4 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
           <div className="min-w-0">
@@ -156,7 +153,7 @@ export function QuestionEditorModal({
                 required
                 value={nomorSoal}
                 onChange={(e) => setNomorSoal(Number(e.target.value))}
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-600/10 focus:border-blue-600 transition-all"
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f] transition-all"
               />
             </div>
             <div className="sm:col-span-2">
@@ -166,7 +163,7 @@ export function QuestionEditorModal({
               <select
                 value={jenisSoal}
                 onChange={(e) => setJenisSoal(e.target.value as QuestionType)}
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-600/10 focus:border-blue-600 transition-all cursor-pointer"
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f] transition-all cursor-pointer"
               >
                 <option value="PG">Pilihan Ganda (PG)</option>
                 <option value="PGK_MCMA">Pilihan Ganda Kompleks (MCMA)</option>
@@ -210,7 +207,7 @@ export function QuestionEditorModal({
               required
               value={pertanyaan}
               onChange={(e) => setPertanyaan(e.target.value)}
-              className="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-white text-sm font-mono leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-blue-600/10 focus:border-blue-600 transition-all"
+              className="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-white text-sm font-mono leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f] transition-all"
               placeholder="Tulis pertanyaan di sini... Contoh: Hitung nilai dari $\frac{3}{4} + \sqrt{16}$"
             />
 
@@ -238,7 +235,7 @@ export function QuestionEditorModal({
               value={gambarUrl}
               onChange={(e) => setGambarUrl(e.target.value)}
               placeholder="https://drive.google.com/file/d/..."
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-600/10 focus:border-blue-600 transition-all"
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f] transition-all"
             />
           </div>
 
@@ -265,7 +262,7 @@ export function QuestionEditorModal({
                       value={o.val}
                       onChange={(e) => o.set(e.target.value)}
                       placeholder={`Isi ${o.label}...`}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 focus:outline-none focus:ring-4 focus:ring-blue-600/10 focus:border-blue-600 transition-all"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f] transition-all"
                     />
                   </div>
                 ))}
@@ -325,7 +322,7 @@ export function QuestionEditorModal({
                         next[idx].pernyataan = e.target.value;
                         setKategoriRows(next);
                       }}
-                      className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+                      className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f]"
                     />
                     <div className="flex items-center gap-2">
                       <select
@@ -335,7 +332,7 @@ export function QuestionEditorModal({
                           next[idx].kunci = e.target.value;
                           setKategoriRows(next);
                         }}
-                        className="flex-1 sm:w-28 px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-bold bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                        className="flex-1 sm:w-28 px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-bold bg-white focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f]"
                       >
                         <option value="Benar">Benar</option>
                         <option value="Salah">Salah</option>
@@ -385,7 +382,7 @@ export function QuestionEditorModal({
                         next[idx].kiri = e.target.value;
                         setMatchRows(next);
                       }}
-                      className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+                      className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f]"
                     />
                     <div className="flex gap-2">
                       <input
@@ -397,7 +394,7 @@ export function QuestionEditorModal({
                           next[idx].kanan = e.target.value;
                           setMatchRows(next);
                         }}
-                        className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+                        className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f]"
                       />
                       <button
                         type="button"
@@ -426,7 +423,7 @@ export function QuestionEditorModal({
             <button
               type="submit"
               disabled={saving}
-              className="px-6 py-2.5 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-blue-900 to-indigo-700 hover:from-blue-950 hover:to-indigo-800 shadow-md shadow-blue-900/15 transition-all disabled:opacity-60 cursor-pointer"
+              className="px-6 py-2.5 rounded-xl text-sm font-bold text-white bg-[#1e3a5f] hover:bg-[#162d4a] shadow-xs transition-colors disabled:opacity-60 cursor-pointer"
             >
               {saving ? 'Menyimpan...' : 'Simpan Soal'}
             </button>

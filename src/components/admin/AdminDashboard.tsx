@@ -64,7 +64,7 @@ import {
   type ExcelExportMode,
 } from '@/lib/excel-export';
 import { gradeExamSubmission } from '@/lib/grading';
-import { normalizeDriveImageUrl } from '@/lib/supabase';
+import { getErrorMessage, normalizeDriveImageUrl } from '@/lib/supabase';
 import { QuestionEditorModal } from './QuestionEditorModal';
 import { SupabaseHealthMonitor } from './SupabaseHealthMonitor';
 import { MathRenderer } from '@/components/MathRenderer';
@@ -75,6 +75,55 @@ interface AdminDashboardProps {
 }
 
 type TabId = 'ringkasan' | 'soal' | 'nilai' | 'siswa' | 'guru' | 'pengaturan';
+
+const ID_MONTHS_SHORT = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
+
+function formatIndonesianDateTime(raw?: string): string {
+  const value = (raw || '').trim();
+  if (!value || value === '-') return '-';
+
+  const sqlMatch = value.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+  if (sqlMatch) {
+    const [, year, monthStr, day, hour, minute] = sqlMatch;
+    const monthIdx = Number(monthStr) - 1;
+    if (monthIdx >= 0 && monthIdx < 12) {
+      return `${day} ${ID_MONTHS_SHORT[monthIdx]} ${year} • ${hour}:${minute}`;
+    }
+  }
+
+  const parsed = new Date(value);
+  if (!Number.isNaN(parsed.getTime())) {
+    const day = String(parsed.getDate()).padStart(2, '0');
+    const month = ID_MONTHS_SHORT[parsed.getMonth()];
+    const year = parsed.getFullYear();
+    const hour = String(parsed.getHours()).padStart(2, '0');
+    const minute = String(parsed.getMinutes()).padStart(2, '0');
+    return `${day} ${month} ${year} • ${hour}:${minute}`;
+  }
+
+  return value;
+}
+
+function getTingkatPrefixFromKelas(kelas?: string): 'X' | 'XI' | 'XII' | null {
+  const k = (kelas || '').trim().toUpperCase();
+  if (k === 'XII' || k.startsWith('XII-') || k.startsWith('XII ')) return 'XII';
+  if (k === 'XI' || k.startsWith('XI-') || k.startsWith('XI ')) return 'XI';
+  if (k === 'X' || k.startsWith('X-') || k.startsWith('X ')) return 'X';
+  return null;
+}
 
 export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
   const [activeTab, setActiveTab] = useState<TabId>('ringkasan');
@@ -154,12 +203,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
 
       results.forEach((res, idx) => {
         if (res.status === 'rejected') {
-          const msg =
-            res.reason instanceof Error
-              ? res.reason.message
-              : typeof res.reason === 'object' && res.reason && 'message' in res.reason
-              ? String((res.reason as { message?: unknown }).message)
-              : String(res.reason);
+          const msg = getErrorMessage(res.reason);
           console.error(`[AdminDashboard] Gagal memuat tabel ${labels[idx]}:`, res.reason);
           errors.push(`${labels[idx]}: ${msg}`);
         }
@@ -574,6 +618,49 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
   );
   const recentNilai = useMemo(() => nilaiList.slice(0, 8), [nilaiList]);
 
+  const distribusiKetuntasan = useMemo(() => {
+    let tuntas = 0;
+    let cukup = 0;
+    let remedial = 0;
+    nilaiList.forEach((item) => {
+      const score = Number(item.skor ?? item.nilai ?? 0);
+      if (score >= 75) tuntas += 1;
+      else if (score >= 60) cukup += 1;
+      else remedial += 1;
+    });
+    const total = nilaiList.length;
+    const toPct = (count: number) => (total > 0 ? Math.round((count / total) * 100) : 0);
+    return {
+      total,
+      tuntas,
+      cukup,
+      remedial,
+      pctTuntas: toPct(tuntas),
+      pctCukup: toPct(cukup),
+      pctRemedial: toPct(remedial),
+    };
+  }, [nilaiList]);
+
+  const rataRataPerTingkat = useMemo(() => {
+    const buckets: Record<'X' | 'XI' | 'XII', { sum: number; count: number }> = {
+      X: { sum: 0, count: 0 },
+      XI: { sum: 0, count: 0 },
+      XII: { sum: 0, count: 0 },
+    };
+    nilaiList.forEach((item) => {
+      const level = getTingkatPrefixFromKelas(item.kelas);
+      if (!level) return;
+      const score = Number(item.skor ?? item.nilai ?? 0);
+      buckets[level].sum += Number.isFinite(score) ? score : 0;
+      buckets[level].count += 1;
+    });
+    return (['X', 'XI', 'XII'] as const).map((label) => {
+      const { sum, count } = buckets[label];
+      const avg = count > 0 ? sum / count : 0;
+      return { label, count, avg };
+    });
+  }, [nilaiList]);
+
   const navGroups: {
     label: string;
     items: { id: TabId; label: string; shortLabel: string; icon: React.ReactNode }[];
@@ -694,11 +781,11 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                   }}
                   className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
                     isActive
-                      ? 'bg-white/15 text-white border-l-4 border-sky-400 shadow-xs'
-                      : 'text-slate-200/85 border-l-4 border-transparent hover:bg-white/10 hover:text-white'
+                      ? 'bg-white/10 text-white border-l-2 border-amber-400 shadow-xs'
+                      : 'text-slate-200/85 border-l-2 border-transparent hover:bg-white/10 hover:text-white'
                   }`}
                 >
-                  <span className={isActive ? 'text-sky-300' : 'text-slate-300/80'}>
+                  <span className={isActive ? 'text-amber-300' : 'text-slate-300/80'}>
                     {t.icon}
                   </span>
                   <span className="truncate">{t.label}</span>
@@ -779,8 +866,8 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
               </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200/70 text-[11px] font-bold text-emerald-700">
+            <div className="flex items-center gap-2 shrink-0 whitespace-nowrap">
+              <span className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200/70 text-[11px] font-bold text-emerald-700 whitespace-nowrap shrink-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 Live Sync Aktif
               </span>
@@ -788,10 +875,10 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                 type="button"
                 onClick={refreshAll}
                 disabled={loading}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-xs font-semibold transition-colors disabled:opacity-60 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-xs font-semibold transition-colors disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
                 title="Refresh Data"
               >
-                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-blue-700' : ''}`} />
+                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#1e3a5f]' : ''}`} />
                 <span className="hidden sm:inline">Refresh</span>
               </button>
               <button
@@ -825,7 +912,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
             <div className="space-y-6">
               {/* Baris 1: 4 KPI Cards Sejajar */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white border border-slate-200/80 rounded-xl p-5 shadow-2xs flex items-start justify-between gap-3">
+                <div className="bg-white border border-slate-200/80 border-t-2 border-t-[#1e3a5f] rounded-2xl p-5 shadow-sm flex items-start justify-between gap-3">
                   <div>
                     <p className="text-xs font-semibold text-slate-500">Total Peserta</p>
                     <p className="text-2xl font-black text-slate-900 mt-1.5 tabular-nums">
@@ -842,7 +929,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                   </div>
                 </div>
 
-                <div className="bg-white border border-slate-200/80 rounded-xl p-5 shadow-2xs flex items-start justify-between gap-3">
+                <div className="bg-white border border-slate-200/80 border-t-2 border-t-slate-400 rounded-2xl p-5 shadow-sm flex items-start justify-between gap-3">
                   <div>
                     <p className="text-xs font-semibold text-slate-500">Paket Soal Aktif</p>
                     <p className="text-2xl font-black text-slate-900 mt-1.5 tabular-nums">
@@ -850,12 +937,12 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                     </p>
                     <p className="text-[11px] text-slate-500 mt-1">Tersedia di bank soal</p>
                   </div>
-                  <div className="w-10 h-10 rounded-xl bg-[#1e3a5f]/10 text-[#1e3a5f] flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
                     <BookOpen className="w-5 h-5" />
                   </div>
                 </div>
 
-                <div className="bg-white border border-slate-200/80 rounded-xl p-5 shadow-2xs flex items-start justify-between gap-3">
+                <div className="bg-white border border-slate-200/80 border-t-2 border-t-emerald-500 rounded-2xl p-5 shadow-sm flex items-start justify-between gap-3">
                   <div>
                     <p className="text-xs font-semibold text-slate-500">Total Nilai Masuk</p>
                     <p className="text-2xl font-black text-slate-900 mt-1.5 tabular-nums">
@@ -863,12 +950,12 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                     </p>
                     <p className="text-[11px] text-slate-500 mt-1">Rekaman hasil ujian</p>
                   </div>
-                  <div className="w-10 h-10 rounded-xl bg-[#1e3a5f]/10 text-[#1e3a5f] flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
                     <FileSpreadsheet className="w-5 h-5" />
                   </div>
                 </div>
 
-                <div className="bg-white border border-slate-200/80 rounded-xl p-5 shadow-2xs flex items-start justify-between gap-3">
+                <div className="bg-white border border-slate-200/80 border-t-2 border-t-amber-500 rounded-2xl p-5 shadow-sm flex items-start justify-between gap-3">
                   <div>
                     <p className="text-xs font-semibold text-slate-500">Rata-rata Skor</p>
                     <p className="text-2xl font-black text-[#1e3a5f] mt-1.5 tabular-nums">
@@ -876,16 +963,16 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                     </p>
                     <p className="text-[11px] text-slate-500 mt-1">Keseluruhan data nilai</p>
                   </div>
-                  <div className="w-10 h-10 rounded-xl bg-[#1e3a5f]/10 text-[#1e3a5f] flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
                     <Award className="w-5 h-5" />
                   </div>
                 </div>
               </div>
 
-              {/* Baris 2: Aktivitas Terbaru (2 kolom) + Aksi Cepat (1 kolom) */}
+              {/* Baris 2: Aktivitas Terbaru (2 kolom) + Widget Analitik & Status DB (1 kolom) */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
                 {/* Kiri: Aktivitas Ujian Terbaru */}
-                <div className="lg:col-span-2 bg-white border border-slate-200/80 rounded-xl shadow-2xs overflow-hidden">
+                <div className="lg:col-span-2 bg-white border border-slate-200/80 rounded-2xl shadow-sm overflow-hidden">
                   <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
                     <div>
                       <h2 className="text-sm sm:text-base font-bold text-slate-900">
@@ -908,7 +995,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs sm:text-sm border-collapse min-w-[560px]">
                       <thead>
-                        <tr className="bg-slate-50 text-slate-600 text-[11px] font-bold uppercase tracking-wider border-b border-slate-200/80">
+                        <tr className="bg-slate-50/90 text-slate-500 text-[11px] font-bold uppercase tracking-wider border-b border-slate-200/80">
                           <th className="px-5 py-3">Nama Peserta</th>
                           <th className="px-4 py-3 whitespace-nowrap">Kelas</th>
                           <th className="px-4 py-3 whitespace-nowrap">Mapel</th>
@@ -926,10 +1013,14 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                         ) : (
                           recentNilai.map((item) => {
                             const score = Number(item.skor ?? item.nilai ?? 0);
+                            const displayName = item.nama_siswa || item.nama_lengkap;
                             return (
                               <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
-                                <td className="px-5 py-3 font-semibold text-slate-900 truncate max-w-[200px]">
-                                  {item.nama_lengkap}
+                                <td
+                                  className="px-5 py-3 font-semibold text-slate-900 truncate max-w-[210px]"
+                                  title={displayName}
+                                >
+                                  {displayName}
                                 </td>
                                 <td className="px-4 py-3 text-slate-600 whitespace-nowrap">
                                   {item.kelas}
@@ -942,7 +1033,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                                     className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold tabular-nums border ${
                                       score >= 75
                                         ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                        : score >= 50
+                                        : score >= 60
                                         ? 'bg-amber-50 text-amber-800 border-amber-200'
                                         : 'bg-rose-50 text-rose-700 border-rose-200'
                                     }`}
@@ -951,9 +1042,9 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                                   </span>
                                 </td>
                                 <td className="px-5 py-3 text-right text-xs text-slate-500 whitespace-nowrap">
-                                  <span className="inline-flex items-center gap-1 justify-end">
-                                    <Clock className="w-3 h-3 text-slate-400" />
-                                    {item.waktu_selesai}
+                                  <span className="inline-flex items-center gap-1 justify-end tabular-nums">
+                                    <Clock className="w-3 h-3 text-slate-400 shrink-0" />
+                                    {formatIndonesianDateTime(item.waktu_selesai)}
                                   </span>
                                 </td>
                               </tr>
@@ -965,76 +1056,111 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                   </div>
                 </div>
 
-                {/* Kanan: Aksi Cepat & Status Database */}
+                {/* Kanan: Distribusi Ketuntasan, Rata-rata per Tingkat & Status Database */}
                 <div className="space-y-4">
-                  <div className="bg-white border border-slate-200/80 rounded-xl p-5 shadow-2xs space-y-3">
+                  <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm space-y-4">
                     <div>
-                      <h2 className="text-sm sm:text-base font-bold text-slate-900">
-                        Aksi Cepat
+                      <h2 className="text-sm font-bold text-slate-900">
+                        Distribusi Ketuntasan
                       </h2>
                       <p className="text-xs text-slate-500 mt-0.5">
-                        Pintasan pengelolaan ujian SIPENA
+                        Proporsi dari {distribusiKetuntasan.total.toLocaleString('id-ID')} rekaman nilai
                       </p>
                     </div>
 
-                    <div className="space-y-2 pt-1">
-                      {staff.role !== 'proktor' && (
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab('soal')}
-                          className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-[#1e3a5f] hover:text-white hover:border-[#1e3a5f] text-slate-700 text-xs font-semibold transition-colors group cursor-pointer"
-                        >
-                          <span className="flex items-center gap-2.5">
-                            <BookOpen className="w-4 h-4 text-[#1e3a5f] group-hover:text-sky-200" />
-                            <span>Kelola Paket Soal</span>
+                    <div className="space-y-3">
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-xs gap-2">
+                          <span className="font-semibold text-slate-700">Tuntas (≥ 75)</span>
+                          <span className="text-slate-500 tabular-nums">
+                            <strong className="text-emerald-700">
+                              {distribusiKetuntasan.tuntas.toLocaleString('id-ID')}
+                            </strong>{' '}
+                            ({distribusiKetuntasan.pctTuntas}%)
                           </span>
-                          <ArrowRight className="w-3.5 h-3.5 opacity-60" />
-                        </button>
-                      )}
+                        </div>
+                        <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-emerald-500 transition-all duration-500"
+                            style={{ width: `${distribusiKetuntasan.pctTuntas}%` }}
+                          />
+                        </div>
+                      </div>
 
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab('nilai')}
-                        className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-[#1e3a5f] hover:text-white hover:border-[#1e3a5f] text-slate-700 text-xs font-semibold transition-colors group cursor-pointer"
-                      >
-                        <span className="flex items-center gap-2.5">
-                          <FileSpreadsheet className="w-4 h-4 text-[#1e3a5f] group-hover:text-sky-200" />
-                          <span>Rekap Nilai</span>
-                        </span>
-                        <ArrowRight className="w-3.5 h-3.5 opacity-60" />
-                      </button>
-
-                      {staff.role !== 'guru' && (
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab('siswa')}
-                          className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-[#1e3a5f] hover:text-white hover:border-[#1e3a5f] text-slate-700 text-xs font-semibold transition-colors group cursor-pointer"
-                        >
-                          <span className="flex items-center gap-2.5">
-                            <Users className="w-4 h-4 text-[#1e3a5f] group-hover:text-sky-200" />
-                            <span>Data Siswa</span>
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-xs gap-2">
+                          <span className="font-semibold text-slate-700">Cukup (60–74)</span>
+                          <span className="text-slate-500 tabular-nums">
+                            <strong className="text-amber-700">
+                              {distribusiKetuntasan.cukup.toLocaleString('id-ID')}
+                            </strong>{' '}
+                            ({distribusiKetuntasan.pctCukup}%)
                           </span>
-                          <ArrowRight className="w-3.5 h-3.5 opacity-60" />
-                        </button>
-                      )}
+                        </div>
+                        <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-amber-400 transition-all duration-500"
+                            style={{ width: `${distribusiKetuntasan.pctCukup}%` }}
+                          />
+                        </div>
+                      </div>
 
-                      {staff.role === 'admin' && (
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab('pengaturan')}
-                          className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-[#1e3a5f] hover:text-white hover:border-[#1e3a5f] text-slate-700 text-xs font-semibold transition-colors group cursor-pointer"
-                        >
-                          <span className="flex items-center gap-2.5">
-                            <Archive className="w-4 h-4 text-[#1e3a5f] group-hover:text-sky-200" />
-                            <span>Arsip &amp; Pengaturan</span>
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-xs gap-2">
+                          <span className="font-semibold text-slate-700">Perlu Remedial (&lt; 60)</span>
+                          <span className="text-slate-500 tabular-nums">
+                            <strong className="text-rose-700">
+                              {distribusiKetuntasan.remedial.toLocaleString('id-ID')}
+                            </strong>{' '}
+                            ({distribusiKetuntasan.pctRemedial}%)
                           </span>
-                          <ArrowRight className="w-3.5 h-3.5 opacity-60" />
-                        </button>
-                      )}
+                        </div>
+                        <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-rose-500 transition-all duration-500"
+                            style={{ width: `${distribusiKetuntasan.pctRemedial}%` }}
+                          />
+                        </div>
+                      </div>
                     </div>
                   </div>
 
-                  <div className="bg-white border border-slate-200/80 rounded-xl p-5 shadow-2xs space-y-2.5">
+                  <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm space-y-4">
+                    <div>
+                      <h2 className="text-sm font-bold text-slate-900">
+                        Rata-rata per Tingkat
+                      </h2>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Dikelompokkan dari awalan kelas peserta
+                      </p>
+                    </div>
+
+                    <div className="space-y-3">
+                      {rataRataPerTingkat.map((row) => (
+                        <div key={row.label} className="space-y-1.5">
+                          <div className="flex items-center justify-between text-xs gap-2">
+                            <span className="font-semibold text-slate-700">
+                              Kelas {row.label}{' '}
+                              <span className="font-normal text-slate-400 tabular-nums">
+                                ({row.count.toLocaleString('id-ID')} nilai)
+                              </span>
+                            </span>
+                            <span className="font-bold text-[#1e3a5f] tabular-nums">
+                              {row.avg.toFixed(1)}
+                            </span>
+                          </div>
+                          <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-[#1e3a5f] transition-all duration-500"
+                              style={{ width: `${Math.min(100, Math.max(0, row.avg))}%` }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm space-y-2.5">
                     <div className="flex items-center justify-between">
                       <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
                         Status Database
@@ -1044,11 +1170,11 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                         Terhubung
                       </span>
                     </div>
-                    <div className="text-xs text-slate-600 space-y-1.5 pt-1 border-t border-slate-100">
+                    <div className="text-xs text-slate-600 space-y-1.5 pt-2 border-t border-slate-100">
                       <div className="flex justify-between">
                         <span>Data Guru</span>
                         <span className="font-bold text-slate-800 tabular-nums">
-                          {guruList.length} akun
+                          {guruList.length.toLocaleString('id-ID')} akun
                         </span>
                       </div>
                       <div className="flex justify-between">
@@ -1058,7 +1184,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                             siswaTerkunciCount > 0 ? 'text-rose-600' : 'text-emerald-700'
                           }`}
                         >
-                          {siswaTerkunciCount} akun
+                          {siswaTerkunciCount.toLocaleString('id-ID')} akun
                         </span>
                       </div>
                     </div>
@@ -1071,7 +1197,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
           {/* TAB 1: PAKET & BUTIR SOAL */}
           {activeTab === 'soal' && (
             <div className="space-y-6">
-              <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden">
+              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
                 <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h2 className="text-base sm:text-lg font-black text-blue-950">
@@ -1094,7 +1220,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                         acak_soal: 'Ya',
                       })
                     }
-                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-900 to-indigo-700 hover:from-blue-950 hover:to-indigo-800 text-white text-xs font-bold shadow-md shadow-blue-900/15 transition-all whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#1e3a5f] hover:bg-[#162d4a] text-white text-xs font-bold shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Plus className="w-4 h-4" />
                     <span>Tambah Paket</span>
@@ -1110,7 +1236,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                       placeholder="Cari kode soal, mapel, token..."
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+                      className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f]"
                     />
                   </div>
                   <select
@@ -1119,7 +1245,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                       setFilterTingkat(e.target.value);
                       setFilterMapel('');
                     }}
-                    className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                    className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f]"
                   >
                     <option value="">Semua Jenjang / Tingkat</option>
                     {tingkatOptions.map((t) => (
@@ -1131,7 +1257,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                   <select
                     value={filterMapel}
                     onChange={(e) => setFilterMapel(e.target.value)}
-                    className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                    className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f]"
                   >
                     <option value="">Semua Mata Pelajaran</option>
                     {mapelOptions.map((m) => (
@@ -1155,7 +1281,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm border-collapse min-w-[680px]">
                     <thead>
-                      <tr className="bg-slate-100/90 text-slate-700 text-[11px] font-bold uppercase tracking-wider border-b border-slate-200">
+                      <tr className="bg-slate-50/90 text-slate-500 text-[11px] font-bold uppercase tracking-wider border-b border-slate-200/80">
                         <th className="px-5 py-3.5 border-b border-slate-200/80">Kode Soal</th>
                         <th className="px-4 py-3.5 border-b border-slate-200/80">Tingkat</th>
                         <th className="px-4 py-3.5 border-b border-slate-200/80">Mata Pelajaran</th>
@@ -1262,7 +1388,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
 
               {/* Butir Soal Section */}
               {selectedPaket && (
-                <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-5 sm:p-6 space-y-5">
+                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6 space-y-5">
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
@@ -1393,7 +1519,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
 
           {/* TAB 2: REKAP NILAI */}
           {activeTab === 'nilai' && (
-            <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-visible">
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-visible">
               <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h2 className="text-base sm:text-lg font-black text-blue-950">
@@ -1484,7 +1610,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                     placeholder="Cari NISN, nama siswa, kelas..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f]"
                   />
                 </div>
                 <select
@@ -1494,7 +1620,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                     setFilterMapel('');
                     setFilterKelas('');
                   }}
-                  className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                  className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f]"
                 >
                   <option value="">Semua Jenjang</option>
                   {tingkatOptions.map((t) => (
@@ -1509,7 +1635,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                     setFilterMapel(e.target.value);
                     setFilterKelas('');
                   }}
-                  className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                  className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f]"
                 >
                   <option value="">Semua Mapel</option>
                   {nilaiMapelOptions.map((m) => (
@@ -1521,7 +1647,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                 <select
                   value={filterKelas}
                   onChange={(e) => setFilterKelas(e.target.value)}
-                  className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                  className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f]"
                 >
                   <option value="">Semua Kelas</option>
                   {nilaiKelasOptions.map((k) => (
@@ -1551,7 +1677,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm border-collapse min-w-[860px]">
                   <thead>
-                    <tr className="bg-slate-100/90 text-slate-700 text-[11px] font-bold uppercase tracking-wider border-b border-slate-200">
+                    <tr className="bg-slate-50/90 text-slate-500 text-[11px] font-bold uppercase tracking-wider border-b border-slate-200/80">
                       <th className="px-5 py-3.5 border-b border-slate-200/80 whitespace-nowrap">
                         NISN
                       </th>
@@ -1604,7 +1730,15 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                             {n.mata_pelajaran}
                           </td>
                           <td className="px-4 py-3.5 whitespace-nowrap">
-                            <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-blue-50 text-blue-900 font-extrabold text-sm tabular-nums">
+                            <span
+                              className={`inline-flex items-center px-2.5 py-0.5 rounded-full font-extrabold text-xs tabular-nums border ${
+                                n.nilai >= 75
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : n.nilai >= 60
+                                  ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                  : 'bg-rose-50 text-rose-700 border-rose-200'
+                              }`}
+                            >
                               {n.nilai}
                             </span>
                           </td>
@@ -1681,7 +1815,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                           setNilaiPageSize(Number(e.target.value));
                           setNilaiPage(1);
                         }}
-                        className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-slate-800 font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                        className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-slate-800 font-semibold focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f]"
                       >
                         <option value={25}>25</option>
                         <option value={50}>50</option>
@@ -1717,7 +1851,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
 
           {/* TAB 3: DATA SISWA */}
           {activeTab === 'siswa' && (
-            <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden">
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
               <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h2 className="text-base sm:text-lg font-black text-blue-950">
@@ -1739,7 +1873,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                       status: 'Aktif',
                     })
                   }
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-900 to-indigo-700 hover:from-blue-950 hover:to-indigo-800 text-white text-xs font-bold shadow-md shadow-blue-900/15 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#1e3a5f] hover:bg-[#162d4a] text-white text-xs font-bold shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Tambah Siswa</span>
@@ -1755,7 +1889,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                     placeholder="Cari NISN, nama, kelas, ruang..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f]"
                   />
                 </div>
                 <select
@@ -1765,7 +1899,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                     setFilterKelas('');
                     setFilterRuang('');
                   }}
-                  className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                  className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f]"
                 >
                   <option value="">Semua Jenjang</option>
                   {tingkatOptions.map((t) => (
@@ -1780,7 +1914,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                     setFilterKelas(e.target.value);
                     setFilterRuang('');
                   }}
-                  className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                  className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f]"
                 >
                   <option value="">Semua Kelas</option>
                   {kelasOptions.map((k) => (
@@ -1792,7 +1926,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                 <select
                   value={filterRuang}
                   onChange={(e) => setFilterRuang(e.target.value)}
-                  className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                  className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f]"
                 >
                   <option value="">Semua Ruang</option>
                   {ruangOptions.map((r) => (
@@ -1804,7 +1938,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                 <select
                   value={filterStatusSiswa}
                   onChange={(e) => setFilterStatusSiswa(e.target.value)}
-                  className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                  className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f]"
                 >
                   <option value="">Semua Status</option>
                   <option value="Aktif">Aktif</option>
@@ -1831,7 +1965,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm border-collapse min-w-[740px]">
                   <thead>
-                    <tr className="bg-slate-100/90 text-slate-700 text-[11px] font-bold uppercase tracking-wider border-b border-slate-200">
+                    <tr className="bg-slate-50/90 text-slate-500 text-[11px] font-bold uppercase tracking-wider border-b border-slate-200/80">
                       <th className="px-5 py-3.5 border-b border-slate-200/80">NISN</th>
                       <th className="px-4 py-3.5 border-b border-slate-200/80">Nama Lengkap</th>
                       <th className="px-4 py-3.5 border-b border-slate-200/80">Kelas / Ruang</th>
@@ -1964,7 +2098,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                           setSiswaPageSize(Number(e.target.value));
                           setSiswaPage(1);
                         }}
-                        className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-slate-800 font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                        className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-slate-800 font-semibold focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f]"
                       >
                         <option value={25}>25</option>
                         <option value={50}>50</option>
@@ -2000,7 +2134,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
 
           {/* TAB 4: DATA GURU */}
           {activeTab === 'guru' && (
-            <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden">
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
               <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h2 className="text-base sm:text-lg font-black text-blue-950">
@@ -2015,7 +2149,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                   onClick={() =>
                     setGuruModal({ username: '', password: '', nama: '', mata_pelajaran: '' })
                   }
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-900 to-indigo-700 hover:from-blue-950 hover:to-indigo-800 text-white text-xs font-bold shadow-md shadow-blue-900/15 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#1e3a5f] hover:bg-[#162d4a] text-white text-xs font-bold shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Tambah Guru</span>
@@ -2030,7 +2164,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                     placeholder="Cari nama guru, username, mapel..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f]"
                   />
                 </div>
               </div>
@@ -2038,7 +2172,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm border-collapse min-w-[580px]">
                   <thead>
-                    <tr className="bg-slate-100/90 text-slate-700 text-[11px] font-bold uppercase tracking-wider border-b border-slate-200">
+                    <tr className="bg-slate-50/90 text-slate-500 text-[11px] font-bold uppercase tracking-wider border-b border-slate-200/80">
                       <th className="px-5 py-3.5 border-b border-slate-200/80">Username</th>
                       <th className="px-4 py-3.5 border-b border-slate-200/80">Nama Guru</th>
                       <th className="px-4 py-3.5 border-b border-slate-200/80">Mata Pelajaran</th>
@@ -2071,7 +2205,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                                   mata_pelajaran: '',
                                 })
                               }
-                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1e3a5f] hover:bg-[#162d4a] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
                             >
                               <Plus className="w-4 h-4" />
                               <span>Tambah Guru</span>
@@ -2126,7 +2260,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
             <div className="space-y-6 w-full">
               {staff.role === 'admin' && <SupabaseHealthMonitor />}
 
-              <div className="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 shadow-sm">
+              <div className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 shadow-sm">
                 <div className="mb-6">
                   <h2 className="text-base sm:text-lg font-black text-blue-950">
                     Pengaturan Identitas Sekolah
@@ -2152,7 +2286,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                         type="text"
                         value={settings.logoUrl}
                         onChange={(e) => setSettings({ ...settings, logoUrl: e.target.value })}
-                        className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-600/10 focus:border-blue-600 transition-all"
+                        className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f] transition-all"
                       />
                     </div>
                     <div>
@@ -2163,7 +2297,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                         type="text"
                         value={settings.title}
                         onChange={(e) => setSettings({ ...settings, title: e.target.value })}
-                        className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-600/10 focus:border-blue-600 transition-all"
+                        className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f] transition-all"
                       />
                     </div>
                     <div>
@@ -2174,7 +2308,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                         type="text"
                         value={settings.subtitle}
                         onChange={(e) => setSettings({ ...settings, subtitle: e.target.value })}
-                        className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-600/10 focus:border-blue-600 transition-all"
+                        className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f] transition-all"
                       />
                     </div>
                     <div>
@@ -2188,7 +2322,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                           setSettings({ ...settings, exitToken: e.target.value.toUpperCase() })
                         }
                         placeholder="Contoh: SMAM18EXIT"
-                        className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm font-mono uppercase tracking-wider focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-600/10 focus:border-blue-600 transition-all"
+                        className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm font-mono uppercase tracking-wider focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f] transition-all"
                       />
                       <p className="text-[11px] text-slate-500 mt-1">
                         Digunakan pengawas untuk menutup aplikasi Exambro Android dan mereset alarm pelanggaran. Default:{' '}
@@ -2199,7 +2333,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                   <div className="pt-1 flex justify-end">
                     <button
                       type="submit"
-                      className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-blue-900 to-indigo-700 hover:from-blue-950 hover:to-indigo-800 text-white text-sm font-bold shadow-md shadow-blue-900/15 transition-all cursor-pointer"
+                      className="px-6 py-2.5 rounded-xl bg-[#1e3a5f] hover:bg-[#162d4a] text-white text-sm font-bold shadow-xs transition-colors cursor-pointer"
                     >
                       Simpan Pengaturan
                     </button>
@@ -2235,7 +2369,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
 
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                     {/* Kartu 1: Arsip ke Google Drive */}
-                    <div className="bg-white rounded-3xl border border-slate-200/80 border-t-4 border-t-[#1e3a5f] p-6 shadow-sm flex flex-col justify-between gap-5">
+                    <div className="bg-white rounded-2xl border border-slate-200/80 border-t-4 border-t-[#1e3a5f] p-6 shadow-sm flex flex-col justify-between gap-5">
                       <div className="space-y-3">
                         <div className="flex items-start gap-3">
                           <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#1e3a5f] border border-blue-100 flex items-center justify-center shrink-0">
@@ -2288,10 +2422,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                               );
                             } catch (err) {
                               console.error('[AdminDashboard] Gagal membuat arsip:', err);
-                              alert(
-                                'Gagal mengunduh arsip lengkap: ' +
-                                  (err instanceof Error ? err.message : String(err))
-                              );
+                              alert('Gagal mengunduh arsip lengkap: ' + getErrorMessage(err));
                             } finally {
                               setArchivingAll(false);
                             }
@@ -2322,7 +2453,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                     </div>
 
                     {/* Kartu 2: Bersihkan Data Jawaban Siswa */}
-                    <div className="bg-rose-50/60 rounded-3xl border border-rose-200 border-t-4 border-t-rose-600 p-6 shadow-sm flex flex-col justify-between gap-5">
+                    <div className="bg-rose-50/60 rounded-2xl border border-rose-200 border-t-4 border-t-rose-600 p-6 shadow-sm flex flex-col justify-between gap-5">
                       <div className="space-y-3">
                         <div className="flex items-start gap-3">
                           <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 border border-rose-200 flex items-center justify-center shrink-0">
@@ -2393,10 +2524,9 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
           onClick={() => setPreviewSoal(null)}
         >
           <div
-            className="bg-white rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden"
+            className="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="h-1.5 w-full bg-gradient-to-r from-blue-950 via-blue-700 to-indigo-600" />
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="px-2.5 py-1 rounded-lg bg-blue-950 text-white text-xs font-bold">
@@ -2479,7 +2609,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
             {/* Header */}
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 border border-blue-100 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-[#1e3a5f]/10 text-[#1e3a5f] border border-[#1e3a5f]/15 flex items-center justify-center shrink-0">
                   <BookOpen className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
@@ -2513,7 +2643,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                   placeholder="Contoh: MTK-XII-1"
                   value={paketModal.kode_soal || ''}
                   onChange={(e) => setPaketModal({ ...paketModal, kode_soal: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f] transition-all"
                 />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -2527,7 +2657,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                     placeholder="Contoh: XII"
                     value={paketModal.tingkat || ''}
                     onChange={(e) => setPaketModal({ ...paketModal, tingkat: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f] transition-all"
                   />
                 </div>
                 <div className="sm:col-span-2">
@@ -2542,7 +2672,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                     onChange={(e) =>
                       setPaketModal({ ...paketModal, mata_pelajaran: e.target.value })
                     }
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f] transition-all"
                   />
                 </div>
               </div>
@@ -2559,7 +2689,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                     onChange={(e) =>
                       setPaketModal({ ...paketModal, token: e.target.value.toUpperCase() })
                     }
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-mono font-bold uppercase text-slate-900 placeholder:text-slate-400 placeholder:font-sans placeholder:font-normal placeholder:normal-case focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-mono font-bold uppercase text-slate-900 placeholder:text-slate-400 placeholder:font-sans placeholder:font-normal placeholder:normal-case focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f] transition-all"
                   />
                 </div>
                 <div>
@@ -2574,7 +2704,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                     onChange={(e) =>
                       setPaketModal({ ...paketModal, waktu_menit: Number(e.target.value) })
                     }
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f] transition-all"
                   />
                 </div>
               </div>
@@ -2618,7 +2748,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
             {/* Header */}
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 border border-blue-100 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-[#1e3a5f]/10 text-[#1e3a5f] border border-[#1e3a5f]/15 flex items-center justify-center shrink-0">
                   <Users className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
@@ -2652,7 +2782,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                   placeholder="Contoh: 0081234567"
                   value={siswaModal.no_peserta || ''}
                   onChange={(e) => setSiswaModal({ ...siswaModal, no_peserta: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f] transition-all"
                 />
               </div>
               <div>
@@ -2667,7 +2797,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                   onChange={(e) =>
                     setSiswaModal({ ...siswaModal, nama_lengkap: e.target.value })
                   }
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f] transition-all"
                 />
               </div>
               <div className="grid grid-cols-3 gap-3">
@@ -2681,7 +2811,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                     placeholder="X / XI / XII"
                     value={siswaModal.tingkat || ''}
                     onChange={(e) => setSiswaModal({ ...siswaModal, tingkat: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f] transition-all"
                   />
                 </div>
                 <div>
@@ -2694,7 +2824,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                     placeholder="Contoh: XI-1"
                     value={siswaModal.kelas || ''}
                     onChange={(e) => setSiswaModal({ ...siswaModal, kelas: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f] transition-all"
                   />
                 </div>
                 <div>
@@ -2707,7 +2837,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                     placeholder="Contoh: R-01"
                     value={siswaModal.ruang || ''}
                     onChange={(e) => setSiswaModal({ ...siswaModal, ruang: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f] transition-all"
                   />
                 </div>
               </div>
@@ -2751,7 +2881,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
             {/* Header */}
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 border border-blue-100 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-[#1e3a5f]/10 text-[#1e3a5f] border border-[#1e3a5f]/15 flex items-center justify-center shrink-0">
                   <GraduationCap className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
@@ -2786,7 +2916,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                     placeholder="Contoh: guru_mtk"
                     value={guruModal.username || ''}
                     onChange={(e) => setGuruModal({ ...guruModal, username: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f] transition-all"
                   />
                 </div>
                 <div>
@@ -2799,7 +2929,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                     placeholder="Masukkan password"
                     value={guruModal.password || ''}
                     onChange={(e) => setGuruModal({ ...guruModal, password: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f] transition-all"
                   />
                 </div>
               </div>
@@ -2813,7 +2943,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                   placeholder="Masukkan nama lengkap guru"
                   value={guruModal.nama || ''}
                   onChange={(e) => setGuruModal({ ...guruModal, nama: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f] transition-all"
                 />
               </div>
               <div>
@@ -2828,7 +2958,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                   onChange={(e) =>
                     setGuruModal({ ...guruModal, mata_pelajaran: e.target.value })
                   }
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f] transition-all"
                 />
               </div>
             </div>
@@ -2865,7 +2995,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
           >
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 border border-blue-100 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-[#1e3a5f]/10 text-[#1e3a5f] border border-[#1e3a5f]/15 flex items-center justify-center shrink-0">
                   <Eye className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
@@ -2933,7 +3063,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                 <div className="rounded-xl border border-slate-200 overflow-hidden">
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
-                      <tr className="bg-slate-100/90 text-slate-700 font-bold uppercase tracking-wider border-b border-slate-200">
+                      <tr className="bg-slate-50/90 text-slate-500 text-[11px] font-bold uppercase tracking-wider border-b border-slate-200/80">
                         <th className="px-4 py-3 w-14 text-center">No</th>
                         <th className="px-4 py-3">Jawaban Peserta</th>
                         <th className="px-4 py-3">Kunci Jawaban</th>
@@ -3092,10 +3222,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                     await refreshAll();
                   } catch (err) {
                     console.error('[AdminDashboard] Gagal menghapus tabel nilai:', err);
-                    alert(
-                      'Gagal menghapus data jawaban: ' +
-                        (err instanceof Error ? err.message : String(err))
-                    );
+                    alert('Gagal menghapus data jawaban: ' + getErrorMessage(err));
                   } finally {
                     setPurgingNilai(false);
                   }

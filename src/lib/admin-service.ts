@@ -1,4 +1,4 @@
-import { supabase } from './supabase';
+import { getErrorMessage, supabase } from './supabase';
 import type {
   AppSettings,
   ButirSoal,
@@ -65,7 +65,7 @@ export async function authenticateStaff(
       success: true,
       staff: {
         username: gurus[0].username,
-        nama: gurus[0].nama || gurus[0].username,
+        nama: gurus[0].nama_guru || gurus[0].nama || gurus[0].username,
         role: (gurus[0].role as StaffRole) || 'guru',
         mata_pelajaran: gurus[0].mata_pelajaran || '',
       },
@@ -338,26 +338,47 @@ export async function loadAllButirSoal(): Promise<Record<string, unknown>[]> {
 export async function loadGuru(): Promise<Guru[]> {
   const { data, error } = await supabase
     .from('guru')
-    .select('*')
+    .select('id, username, password, nama_guru, mata_pelajaran')
     .order('nama_guru', { ascending: true });
-  if (error) throw error;
-  return (data || []) as Guru[];
+  if (error) throw new Error(getErrorMessage(error));
+  return (data || []).map((row) => {
+    const r = row as {
+      id?: number | string;
+      username?: string;
+      password?: string;
+      nama_guru?: string;
+      nama?: string;
+      mata_pelajaran?: string;
+    };
+    return {
+      id: r.id,
+      username: String(r.username ?? '').trim(),
+      password: r.password ? String(r.password) : '',
+      nama: String(r.nama_guru ?? r.nama ?? '').trim(),
+      mata_pelajaran: String(r.mata_pelajaran ?? '').trim(),
+    };
+  });
 }
 
 export async function saveGuru(guru: Partial<Guru>): Promise<void> {
+  const payload = {
+    username: String(guru.username ?? '').trim(),
+    password: String(guru.password ?? '').trim(),
+    nama_guru: String(guru.nama ?? '').trim(),
+    mata_pelajaran: String(guru.mata_pelajaran ?? '').trim(),
+  };
   if (guru.id) {
-    const { id, ...rest } = guru;
-    const { error } = await supabase.from('guru').update(rest).eq('id', id);
-    if (error) throw error;
+    const { error } = await supabase.from('guru').update(payload).eq('id', guru.id);
+    if (error) throw new Error(getErrorMessage(error));
   } else {
-    const { error } = await supabase.from('guru').insert([guru]);
-    if (error) throw error;
+    const { error } = await supabase.from('guru').insert([payload]);
+    if (error) throw new Error(getErrorMessage(error));
   }
 }
 
 export async function deleteGuru(id: number | string): Promise<void> {
   const { error } = await supabase.from('guru').delete().eq('id', id);
-  if (error) throw error;
+  if (error) throw new Error(getErrorMessage(error));
 }
 
 // --- PENGATURAN ---
