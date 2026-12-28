@@ -46,10 +46,11 @@ type ViewState = 'landing' | 'login' | 'confirm' | 'exam' | 'finished';
 export default function HomePage() {
   const [view, setView] = useState<ViewState>('login');
   const [exambroMode, setExambroMode] = useState(false);
-  const [modeChecked, setModeChecked] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
   const [splashFading, setSplashFading] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
+  const [loadingLevels, setLoadingLevels] = useState(false);
+  const [loadingClassMapel, setLoadingClassMapel] = useState(false);
   const [settings, setSettings] = useState<AppSettings>({
     logoUrl: '/sipena-logo.jpeg',
     title: 'Sistem Penilaian Akademik ( SIPENA )',
@@ -87,14 +88,13 @@ export default function HomePage() {
     null
   );
 
-  // Detect Exambro mode (Android APK / Safe Exam Browser) + splash screen timing
+  // Detect Exambro mode + non-blocking lightweight splash screen (guaranteed auto-hide)
   useEffect(() => {
     const inExambro = isExambroMode();
     setExambroMode(inExambro);
     if (inExambro) {
       setView((prev) => (prev === 'landing' ? 'login' : prev));
     }
-    setModeChecked(true);
 
     let alreadyShown = false;
     try {
@@ -116,11 +116,11 @@ export default function HomePage() {
 
     const fadeTimer = setTimeout(() => {
       setSplashFading(true);
-    }, 2200);
+    }, 900);
 
     const hideTimer = setTimeout(() => {
       setShowSplash(false);
-    }, 2700);
+    }, 1250);
 
     return () => {
       clearTimeout(fadeTimer);
@@ -128,33 +128,59 @@ export default function HomePage() {
     };
   }, []);
 
-  // Bootstrap settings & levels
+  // Bootstrap settings & levels (non-blocking, with safe error handling)
   useEffect(() => {
-    Promise.all([getAppSettings(), getLevels()])
-      .then(([st, lvls]) => {
+    let cancelled = false;
+    setLoadingLevels(true);
+    (async () => {
+      try {
+        const [st, lvls] = await Promise.all([getAppSettings(), getLevels()]);
+        if (cancelled) return;
         setSettings(st);
         setLevels(lvls);
-      })
-      .catch(() => {});
+      } catch (err) {
+        console.error('[HomePage] Gagal memuat pengaturan/tingkat:', getErrorMessage(err));
+      } finally {
+        if (!cancelled) setLoadingLevels(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  // Load classes & subjects when tingkat changes
+  // Load classes & subjects when tingkat changes (non-blocking, inline loading)
   useEffect(() => {
     if (!tingkat) {
       setClasses([]);
       setSubjects([]);
       setKelas('');
       setMapel('');
+      setLoadingClassMapel(false);
       return;
     }
-    Promise.all([getClassesForLevel(tingkat), getSubjectsForLevel(tingkat)])
-      .then(([cls, subjs]) => {
+    let cancelled = false;
+    setLoadingClassMapel(true);
+    (async () => {
+      try {
+        const [cls, subjs] = await Promise.all([
+          getClassesForLevel(tingkat),
+          getSubjectsForLevel(tingkat),
+        ]);
+        if (cancelled) return;
         setClasses(cls);
         setSubjects(subjs);
         setKelas('');
         setMapel('');
-      })
-      .catch(() => {});
+      } catch (err) {
+        console.error('[HomePage] Gagal memuat kelas/mapel:', getErrorMessage(err));
+      } finally {
+        if (!cancelled) setLoadingClassMapel(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [tingkat]);
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
@@ -261,23 +287,23 @@ export default function HomePage() {
     );
   }
 
-  const splashOverlay = (
+  const splashOverlay = showSplash ? (
     <div
       aria-live="polite"
-      className={`fixed inset-0 z-[100] bg-gradient-to-br from-[#0f2138] via-[#1e3a5f] to-[#274c77] flex items-center justify-center p-6 transition-opacity duration-500 ${
+      className={`fixed inset-0 z-[100] bg-gradient-to-br from-[#0f2138] via-[#1e3a5f] to-[#274c77] flex items-center justify-center p-6 transition-opacity duration-300 ${
         splashFading ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >
       <div className="text-center space-y-4">
-        <div className="relative mx-auto w-20 h-20 flex items-center justify-center">
-          <span
-            aria-hidden="true"
-            className="absolute inset-0 rounded-full bg-sky-300/20 animate-pulse"
-          />
+        <div className="mx-auto w-20 h-20 rounded-full bg-white/10 border border-white/20 flex items-center justify-center shadow-xl">
           <img
             src="/sipena-logo.jpeg"
             alt="Logo SIPENA SMA Muhammadiyah 18 Jakarta"
-            className="relative w-16 h-16 rounded-full object-contain bg-white border-2 border-white/30 shadow-xl animate-pulse"
+            width={64}
+            height={64}
+            loading="eager"
+            decoding="sync"
+            className="w-16 h-16 rounded-full object-contain bg-white border border-white/30"
           />
         </div>
         <div className="space-y-1">
@@ -288,15 +314,11 @@ export default function HomePage() {
         </div>
       </div>
     </div>
-  );
-
-  if (!modeChecked) {
-    return splashOverlay;
-  }
+  ) : null;
 
   return (
     <div className="min-h-screen w-full overflow-x-hidden bg-slate-50 flex flex-col selection:bg-sky-200 selection:text-[#0f2138]">
-      {showSplash && splashOverlay}
+      {splashOverlay}
 
       {/* SPLIT-SCREEN PENUH (Pas 1 Layar Desktop 1366x768 & 1440x900) */}
       <section className="min-h-screen grid grid-cols-1 lg:grid-cols-12">
@@ -305,6 +327,9 @@ export default function HomePage() {
           <img
             src="/images/bg-ujian-smam18.jpg"
             alt="Suasana ujian CBT SMA Muhammadiyah 18 Jakarta"
+            loading="eager"
+            decoding="async"
+            fetchPriority="high"
             className="absolute inset-0 h-full w-full object-cover object-right"
           />
           {/* Horizontal Dark-to-Transparent Gradient Overlay */}
@@ -320,6 +345,10 @@ export default function HomePage() {
                 <img
                   src="/sipena-logo.jpeg"
                   alt="Logo SIPENA SMA Muhammadiyah 18 Jakarta"
+                  width={48}
+                  height={48}
+                  loading="eager"
+                  decoding="sync"
                   className="w-12 h-12 rounded-full object-contain bg-white border-2 border-white/30 shadow-lg shrink-0"
                 />
                 <div className="min-w-0">
@@ -339,7 +368,7 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={() => setShowGuide(true)}
-                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-sm border border-white/20 text-xs font-semibold text-white transition-colors cursor-pointer"
+                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 text-xs font-semibold text-white transition-colors cursor-pointer"
                 >
                   <HelpCircle className="w-3.5 h-3.5 text-sky-200" />
                   <span>Panduan</span>
@@ -350,7 +379,7 @@ export default function HomePage() {
             {/* Konten Tengah */}
             <div className="my-8 lg:my-0 space-y-5 max-w-xl">
               <div className="space-y-3">
-                <span className="bg-white/15 backdrop-blur-sm border border-white/20 text-white text-[11px] font-semibold tracking-wide px-3 py-1 rounded-full inline-flex items-center gap-1.5">
+                <span className="bg-white/15 border border-white/20 text-white text-[11px] font-semibold tracking-wide px-3 py-1 rounded-full inline-flex items-center gap-1.5">
                   <Check className="w-3.5 h-3.5 text-sky-200" />
                   <span>PLATFORM ASESMEN DIGITAL</span>
                 </span>
@@ -365,9 +394,9 @@ export default function HomePage() {
                 </p>
               </div>
 
-              {/* 3 Kartu Fitur Glassmorphism Sejajar */}
+              {/* 3 Kartu Fitur Translucent Ringan (Tanpa Blur Berat Berlapis) */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-lg">
-                <div className="bg-[#0f2138]/55 backdrop-blur-md border border-white/15 rounded-xl p-3 space-y-1.5">
+                <div className="bg-[#0f2138]/75 border border-white/15 rounded-xl p-3 space-y-1.5">
                   <div className="w-7 h-7 rounded-lg bg-white/15 text-sky-200 flex items-center justify-center">
                     <ShieldCheck className="w-4 h-4" />
                   </div>
@@ -375,7 +404,7 @@ export default function HomePage() {
                   <p className="text-[11px] text-slate-200/85 leading-snug">Proteksi Exambro</p>
                 </div>
 
-                <div className="bg-[#0f2138]/55 backdrop-blur-md border border-white/15 rounded-xl p-3 space-y-1.5">
+                <div className="bg-[#0f2138]/75 border border-white/15 rounded-xl p-3 space-y-1.5">
                   <div className="w-7 h-7 rounded-lg bg-white/15 text-sky-200 flex items-center justify-center">
                     <CheckCircle2 className="w-4 h-4" />
                   </div>
@@ -383,7 +412,7 @@ export default function HomePage() {
                   <p className="text-[11px] text-slate-200/85 leading-snug">Koreksi Real-time</p>
                 </div>
 
-                <div className="bg-[#0f2138]/55 backdrop-blur-md border border-white/15 rounded-xl p-3 space-y-1.5">
+                <div className="bg-[#0f2138]/75 border border-white/15 rounded-xl p-3 space-y-1.5">
                   <div className="w-7 h-7 rounded-lg bg-white/15 text-sky-200 flex items-center justify-center">
                     <Laptop className="w-4 h-4" />
                   </div>
@@ -486,7 +515,9 @@ export default function HomePage() {
                         onChange={(e) => setTingkat(e.target.value)}
                         className="w-full h-10 appearance-none pl-3.5 pr-9 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-4 focus:ring-[#1e3a5f]/15 focus:border-[#1e3a5f] transition-all cursor-pointer"
                       >
-                        <option value="">-- Pilih Tingkat --</option>
+                        <option value="">
+                          {loadingLevels ? 'Memuat tingkat...' : '-- Pilih Tingkat --'}
+                        </option>
                         {levels.map((l) => (
                           <option key={l} value={l}>
                             {l}
@@ -514,7 +545,9 @@ export default function HomePage() {
                           onChange={(e) => setKelas(e.target.value)}
                           className="w-full h-10 appearance-none pl-3.5 pr-9 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed focus:outline-none focus:ring-4 focus:ring-[#1e3a5f]/15 focus:border-[#1e3a5f] transition-all cursor-pointer"
                         >
-                          <option value="">-- Pilih Kelas --</option>
+                          <option value="">
+                            {loadingClassMapel ? 'Memuat kelas...' : '-- Pilih Kelas --'}
+                          </option>
                           {classes.map((c) => (
                             <option key={c} value={c}>
                               {c}
@@ -541,7 +574,9 @@ export default function HomePage() {
                           onChange={(e) => setMapel(e.target.value)}
                           className="w-full h-10 appearance-none pl-3.5 pr-9 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed focus:outline-none focus:ring-4 focus:ring-[#1e3a5f]/15 focus:border-[#1e3a5f] transition-all cursor-pointer"
                         >
-                          <option value="">-- Pilih Mapel --</option>
+                          <option value="">
+                            {loadingClassMapel ? 'Memuat mapel...' : '-- Pilih Mapel --'}
+                          </option>
                           {subjects.map((s) => (
                             <option key={s} value={s}>
                               {s}
