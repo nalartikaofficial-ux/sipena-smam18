@@ -84,16 +84,16 @@ export default function AdminPage() {
           {/* Kolom Kiri — Panel Foto Editorial */}
           <section className="lg:col-span-5 relative flex flex-col justify-between p-7 sm:p-9 min-h-[220px] lg:min-h-[540px] overflow-hidden bg-[#0f233c]">
             <img
-              src="/images/bg-ujian-smam18.jpg"
+              src="/images/bg-ujian-smam18.jpg?v=2"
               alt="Suasana ujian digital SMA Muhammadiyah 18 Jakarta"
               loading="eager"
               decoding="async"
               fetchPriority="high"
-              className="absolute inset-0 w-full h-full object-cover object-center"
+              className="absolute inset-0 w-full h-full object-cover object-[60%_38%]"
             />
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0f233c]/75 via-[#162d4a]/25 to-[#0d1e33]/92"
+              className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,rgba(13,31,54,0.95)_0%,rgba(15,35,60,0.72)_42%,rgba(30,58,95,0.36)_68%,rgba(15,35,60,0.68)_100%)]"
             />
 
             {/* Bagian Atas: Identitas Resmi */}

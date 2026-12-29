@@ -673,17 +673,17 @@ export default function HomePage() {
         {/* PANEL KIRI (lg:col-span-7): Foto Suasana Ujian + Overlay Gradasi Horizontal */}
         <div className="relative lg:col-span-7 overflow-hidden bg-[#0f2138] text-white">
           <img
-            src="/images/bg-ujian-smam18.jpg"
+            src="/images/bg-ujian-smam18.jpg?v=2"
             alt="Suasana ujian CBT SMA Muhammadiyah 18 Jakarta"
             loading="eager"
             decoding="async"
             fetchPriority="high"
-            className="absolute inset-0 h-full w-full object-cover object-right"
+            className="absolute inset-0 h-full w-full object-cover object-[55%_38%]"
           />
           {/* Horizontal Dark-to-Transparent Gradient Overlay */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0b192c]/95 via-[#1e3a5f]/75 to-[#1e3a5f]/15"
+            className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(11,25,44,0.95)_0%,rgba(30,58,95,0.78)_52%,rgba(30,58,95,0.22)_100%)]"
           />
 
           <div className="relative z-10 flex h-full flex-col justify-between p-8 xl:p-12">
