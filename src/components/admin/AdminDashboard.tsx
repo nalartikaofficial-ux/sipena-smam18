@@ -8,9 +8,11 @@ import {
   Award,
   Ban,
   BookOpen,
+  Check,
   CheckCircle,
   ChevronDown,
   Clock,
+  Copy,
   Download,
   Edit3,
   ExternalLink,
@@ -20,6 +22,8 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -125,11 +129,45 @@ function getTingkatPrefixFromKelas(kelas?: string): 'X' | 'XI' | 'XII' | null {
   return null;
 }
 
+function parseTimestampMs(raw?: string): number {
+  const value = (raw || '').trim();
+  if (!value || value === '-') return 0;
+  const sqlMatch = value.match(
+    /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/
+  );
+  if (sqlMatch) {
+    const [, y, m, d, hh, mm, ss = '0'] = sqlMatch;
+    return new Date(
+      Number(y),
+      Number(m) - 1,
+      Number(d),
+      Number(hh),
+      Number(mm),
+      Number(ss)
+    ).getTime();
+  }
+  const parsed = new Date(value).getTime();
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function isNewerNilaiRow(candidate: NilaiRow, existing: NilaiRow): boolean {
+  const candTs = parseTimestampMs(candidate.waktu_selesai);
+  const existTs = parseTimestampMs(existing.waktu_selesai);
+  if (candTs !== existTs) return candTs > existTs;
+  const candId = Number(candidate.id);
+  const existId = Number(existing.id);
+  if (Number.isFinite(candId) && Number.isFinite(existId)) {
+    return candId > existId;
+  }
+  return false;
+}
+
 export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
   const [activeTab, setActiveTab] = useState<TabId>('ringkasan');
   const [loading, setLoading] = useState(false);
   const [loadErrors, setLoadErrors] = useState<string[]>([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarHidden, setSidebarHidden] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [exportingExcel, setExportingExcel] = useState(false);
   const [archivingAll, setArchivingAll] = useState(false);
@@ -138,6 +176,34 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
   const [purgeConfirmedArchive, setPurgeConfirmedArchive] = useState(false);
   const [purgeConfirmText, setPurgeConfirmText] = useState('');
   const [purgingNilai, setPurgingNilai] = useState(false);
+
+  // Class Progress (Ringkasan) UI states
+  const [progressMapel, setProgressMapel] = useState('');
+  const [progressTingkat, setProgressTingkat] = useState<'' | 'X' | 'XI' | 'XII'>('');
+  const [progressModalKelas, setProgressModalKelas] = useState<string | null>(null);
+  const [progressModalTab, setProgressModalTab] = useState<'belum' | 'sudah'>('belum');
+  const [progressModalSearch, setProgressModalSearch] = useState('');
+  const [copiedBelumList, setCopiedBelumList] = useState(false);
+
+  useEffect(() => {
+    try {
+      setSidebarHidden(window.localStorage.getItem('sipena_sidebar_hidden') === 'true');
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const toggleDesktopSidebar = useCallback(() => {
+    setSidebarHidden((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('sipena_sidebar_hidden', String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
 
   // Data states
   const [paketList, setPaketList] = useState<PaketSoal[]>([]);
@@ -661,6 +727,235 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
     });
   }, [nilaiList]);
 
+  // Rata-rata skor per mata pelajaran (urut terendah ke tertinggi)
+  const rataRataPerMapel = useMemo(() => {
+    const map = new Map<string, { mapel: string; sum: number; count: number }>();
+    nilaiList.forEach((item) => {
+      const rawMapel = (item.mata_pelajaran || '').trim();
+      if (!rawMapel) return;
+      const key = rawMapel.toLowerCase();
+      const score = Number(item.skor ?? item.nilai ?? 0);
+      const safeScore = Number.isFinite(score) ? score : 0;
+      const existing = map.get(key);
+      if (existing) {
+        existing.sum += safeScore;
+        existing.count += 1;
+      } else {
+        map.set(key, { mapel: rawMapel, sum: safeScore, count: 1 });
+      }
+    });
+    return Array.from(map.values())
+      .map((entry) => ({
+        mapel: entry.mapel,
+        count: entry.count,
+        avg: entry.count > 0 ? entry.sum / entry.count : 0,
+      }))
+      .sort((a, b) => a.avg - b.avg);
+  }, [nilaiList]);
+
+  // Opsi Mata Pelajaran untuk Progres Pengerjaan Ujian
+  const progressMapelOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    nilaiList.forEach((n) => {
+      const m = (n.mata_pelajaran || '').trim();
+      if (m && !map.has(m.toLowerCase())) map.set(m.toLowerCase(), m);
+    });
+    if (map.size === 0) {
+      paketList.forEach((p) => {
+        const m = (p.mata_pelajaran || '').trim();
+        if (m && !map.has(m.toLowerCase())) map.set(m.toLowerCase(), m);
+      });
+    }
+    return Array.from(map.values()).sort((a, b) => a.localeCompare(b, 'id'));
+  }, [nilaiList, paketList]);
+
+  // Default dropdown ke mapel dari rekaman nilai terbaru berdasarkan waktu_selesai
+  const latestMapelByTime = useMemo(() => {
+    let latestRow: NilaiRow | null = null;
+    for (const row of nilaiList) {
+      const m = (row.mata_pelajaran || '').trim();
+      if (!m) continue;
+      if (!latestRow || isNewerNilaiRow(row, latestRow)) {
+        latestRow = row;
+      }
+    }
+    return latestRow?.mata_pelajaran?.trim() || progressMapelOptions[0] || '';
+  }, [nilaiList, progressMapelOptions]);
+
+  useEffect(() => {
+    if (!progressMapel && latestMapelByTime) {
+      setProgressMapel(latestMapelByTime);
+      return;
+    }
+    if (
+      progressMapel &&
+      progressMapelOptions.length > 0 &&
+      !progressMapelOptions.some((m) => m.toLowerCase() === progressMapel.toLowerCase())
+    ) {
+      setProgressMapel(latestMapelByTime);
+    }
+  }, [progressMapel, progressMapelOptions, latestMapelByTime]);
+
+  // Deduplikasi hasil nilai per no_peserta untuk mapel terpilih
+  const progressSubmittedMap = useMemo(() => {
+    const map = new Map<string, NilaiRow>();
+    const target = progressMapel.trim().toLowerCase();
+    if (!target) return map;
+
+    nilaiList.forEach((row) => {
+      if ((row.mata_pelajaran || '').trim().toLowerCase() !== target) return;
+      const key = (row.no_peserta || '').trim().toLowerCase();
+      if (!key) return;
+      const existing = map.get(key);
+      if (!existing || isNewerNilaiRow(row, existing)) {
+        map.set(key, row);
+      }
+    });
+    return map;
+  }, [nilaiList, progressMapel]);
+
+  // Rekap progres per kelas (Angkatan -> Kelas -> Detail Siswa)
+  const classProgressData = useMemo(() => {
+    const byClass = new Map<
+      string,
+      {
+        kelas: string;
+        students: SiswaRow[];
+        sudahEntries: { siswa: SiswaRow; nilai: NilaiRow }[];
+        belumStudents: SiswaRow[];
+        scoreSum: number;
+      }
+    >();
+
+    siswaList.forEach((s) => {
+      const kelasLabel = (s.kelas || '').trim() || '-';
+      if (progressTingkat) {
+        const prefix = getTingkatPrefixFromKelas(kelasLabel);
+        if (prefix !== progressTingkat) return;
+      }
+      let bucket = byClass.get(kelasLabel);
+      if (!bucket) {
+        bucket = {
+          kelas: kelasLabel,
+          students: [],
+          sudahEntries: [],
+          belumStudents: [],
+          scoreSum: 0,
+        };
+        byClass.set(kelasLabel, bucket);
+      }
+      bucket.students.push(s);
+
+      const pesertaKey = (s.no_peserta || '').trim().toLowerCase();
+      const matchedNilai = pesertaKey ? progressSubmittedMap.get(pesertaKey) : undefined;
+      if (matchedNilai) {
+        bucket.sudahEntries.push({ siswa: s, nilai: matchedNilai });
+        const sc = Number(matchedNilai.skor ?? matchedNilai.nilai ?? 0);
+        bucket.scoreSum += Number.isFinite(sc) ? sc : 0;
+      } else {
+        bucket.belumStudents.push(s);
+      }
+    });
+
+    const rows = Array.from(byClass.values())
+      .map((b) => {
+        const total = b.students.length;
+        const sudah = b.sudahEntries.length;
+        const belum = b.belumStudents.length;
+        const pct = total > 0 ? Math.round((sudah / total) * 100) : 0;
+        const avg = sudah > 0 ? b.scoreSum / sudah : null;
+        return {
+          kelas: b.kelas,
+          total,
+          sudah,
+          belum,
+          pct,
+          avg,
+          sudahEntries: b.sudahEntries.sort((a, z) =>
+            (a.siswa.nama_lengkap || '').localeCompare(z.siswa.nama_lengkap || '', 'id')
+          ),
+          belumStudents: b.belumStudents.sort((a, z) =>
+            (a.nama_lengkap || '').localeCompare(z.nama_lengkap || '', 'id')
+          ),
+        };
+      })
+      .sort((a, b) => a.kelas.localeCompare(b.kelas, 'id', { numeric: true }));
+
+    const totals = rows.reduce(
+      (acc, r) => {
+        acc.total += r.total;
+        acc.sudah += r.sudah;
+        acc.belum += r.belum;
+        if (r.avg !== null) {
+          acc.scoreSum += r.avg * r.sudah;
+          acc.scoredCount += r.sudah;
+        }
+        return acc;
+      },
+      { total: 0, sudah: 0, belum: 0, scoreSum: 0, scoredCount: 0 }
+    );
+
+    return {
+      rows,
+      total: totals.total,
+      sudah: totals.sudah,
+      belum: totals.belum,
+      pct: totals.total > 0 ? Math.round((totals.sudah / totals.total) * 100) : 0,
+      avg: totals.scoredCount > 0 ? totals.scoreSum / totals.scoredCount : null,
+    };
+  }, [siswaList, progressTingkat, progressSubmittedMap]);
+
+  const activeProgressClassDetail = useMemo(() => {
+    if (!progressModalKelas) return null;
+    return classProgressData.rows.find((r) => r.kelas === progressModalKelas) || null;
+  }, [progressModalKelas, classProgressData]);
+
+  const filteredModalBelum = useMemo(() => {
+    if (!activeProgressClassDetail) return [];
+    const q = progressModalSearch.trim().toLowerCase();
+    if (!q) return activeProgressClassDetail.belumStudents;
+    return activeProgressClassDetail.belumStudents.filter(
+      (s) =>
+        (s.nama_lengkap || '').toLowerCase().includes(q) ||
+        (s.no_peserta || '').toLowerCase().includes(q) ||
+        (s.ruang || '').toLowerCase().includes(q)
+    );
+  }, [activeProgressClassDetail, progressModalSearch]);
+
+  const filteredModalSudah = useMemo(() => {
+    if (!activeProgressClassDetail) return [];
+    const q = progressModalSearch.trim().toLowerCase();
+    if (!q) return activeProgressClassDetail.sudahEntries;
+    return activeProgressClassDetail.sudahEntries.filter(
+      (e) =>
+        (e.siswa.nama_lengkap || '').toLowerCase().includes(q) ||
+        (e.siswa.no_peserta || '').toLowerCase().includes(q) ||
+        (e.siswa.ruang || '').toLowerCase().includes(q)
+    );
+  }, [activeProgressClassDetail, progressModalSearch]);
+
+  const handleCopyBelumList = useCallback(async () => {
+    if (filteredModalBelum.length === 0) return;
+    const text = filteredModalBelum
+      .map((s) => `${s.nama_lengkap} — ${s.ruang || '-'}`)
+      .join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.focus();
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+    }
+    setCopiedBelumList(true);
+    window.setTimeout(() => setCopiedBelumList(false), 1800);
+  }, [filteredModalBelum]);
+
   const navGroups: {
     label: string;
     items: { id: TabId; label: string; shortLabel: string; icon: React.ReactNode }[];
@@ -750,7 +1045,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
             <p className="text-[11px] text-slate-300 truncate mt-1">Panel Manajemen CBT</p>
           </div>
         </div>
-        {isMobile && (
+        {isMobile ? (
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
@@ -758,6 +1053,16 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
             className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"
           >
             <X className="w-5 h-5" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={toggleDesktopSidebar}
+            title="Sembunyikan sidebar"
+            aria-label="Sembunyikan sidebar"
+            className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+          >
+            <PanelLeftClose className="w-4 h-4" />
           </button>
         )}
       </div>
@@ -803,8 +1108,14 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
             <ShieldCheck className="w-4 h-4" />
           </div>
           <div className="min-w-0">
-            <p className="text-xs font-bold text-white truncate">{staff.nama}</p>
-            <p className="text-[11px] text-slate-300 capitalize">{staff.role}</p>
+            <p className="text-xs font-bold text-white truncate" title={staff.nama}>
+              {staff.nama}
+            </p>
+            <p className="text-[11px] text-slate-300 truncate capitalize">
+              {staff.role === 'guru' && staff.mata_pelajaran
+                ? staff.mata_pelajaran
+                : staff.role}
+            </p>
           </div>
         </div>
         <button
@@ -822,7 +1133,11 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
   return (
     <div className="min-h-screen bg-slate-50/70 flex">
       {/* 1. Desktop Left Sidebar */}
-      <aside className="hidden lg:flex lg:w-64 lg:shrink-0 bg-[#1b3152] border-r border-slate-900/15 sticky top-0 h-screen flex-col">
+      <aside
+        className={`${
+          sidebarHidden ? 'hidden' : 'hidden lg:flex lg:w-64 lg:shrink-0'
+        } bg-[#1b3152] border-r border-slate-900/15 sticky top-0 h-screen flex-col transition-all`}
+      >
         {renderSidebarContent(false)}
       </aside>
 
@@ -855,13 +1170,27 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
               >
                 <Menu className="w-5 h-5" />
               </button>
+              {sidebarHidden && (
+                <button
+                  type="button"
+                  onClick={toggleDesktopSidebar}
+                  title="Tampilkan sidebar"
+                  aria-label="Tampilkan sidebar"
+                  className="hidden lg:inline-flex p-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 shrink-0 cursor-pointer"
+                >
+                  <PanelLeftOpen className="w-5 h-5" />
+                </button>
+              )}
               <div className="min-w-0">
                 <h1 className="text-base sm:text-lg font-black text-blue-950 tracking-tight truncate">
-                  {activeTabMeta?.label || 'Dashboard SIPENA'}
+                  {activeTab === 'ringkasan'
+                    ? `Halo, ${staff.nama}`
+                    : activeTabMeta?.label || 'Dashboard SIPENA'}
                 </h1>
                 <p className="text-[11px] sm:text-xs text-slate-500 truncate hidden sm:block">
-                  {settings.subtitle || 'SMA Muhammadiyah 18 Jakarta'} • Login sebagai{' '}
-                  <span className="font-semibold text-slate-700">{staff.nama}</span>
+                  {activeTab === 'ringkasan'
+                    ? `${settings.subtitle || 'SMA Muhammadiyah 18 Jakarta'} • Ringkasan Pelaksanaan Ujian`
+                    : `${settings.subtitle || 'SMA Muhammadiyah 18 Jakarta'} • Login sebagai ${staff.nama}`}
                 </p>
               </div>
             </div>
@@ -898,7 +1227,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
         <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
           {loadErrors.length > 0 && (
             <div className="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-xs text-rose-800 space-y-1">
-              <p className="font-bold">Gagal memuat sebagian data dari Supabase:</p>
+              <p className="font-bold">Gagal memuat sebagian data:</p>
               <ul className="list-disc list-inside space-y-0.5 text-rose-700">
                 {loadErrors.map((errMsg, idx) => (
                   <li key={idx}>{errMsg}</li>
@@ -909,20 +1238,25 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
 
           {/* TAB 0: RINGKASAN (OVERVIEW) */}
           {activeTab === 'ringkasan' && (
-            <div className="space-y-6">
+            <div className="space-y-5">
               {/* Baris 1: 4 KPI Cards Sejajar */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="bg-white border border-slate-200/80 border-t-2 border-t-[#1e3a5f] rounded-2xl p-5 shadow-sm flex items-start justify-between gap-3">
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-xs font-semibold text-slate-500">Total Peserta</p>
                     <p className="text-2xl font-black text-slate-900 mt-1.5 tabular-nums">
                       {siswaList.length.toLocaleString('id-ID')}
                     </p>
-                    <p className="text-[11px] text-slate-500 mt-1">
-                      {siswaTerkunciCount > 0
-                        ? `${siswaAktifCount} aktif • ${siswaTerkunciCount} terkunci`
-                        : `${siswaAktifCount} akun aktif`}
-                    </p>
+                    <div className="flex items-center flex-wrap gap-1.5 mt-1.5">
+                      <span className="text-[11px] text-slate-500 tabular-nums">
+                        {siswaAktifCount.toLocaleString('id-ID')} aktif
+                      </span>
+                      {siswaTerkunciCount > 0 && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold tabular-nums">
+                          {siswaTerkunciCount.toLocaleString('id-ID')} terkunci
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <div className="w-10 h-10 rounded-xl bg-[#1e3a5f]/10 text-[#1e3a5f] flex items-center justify-center shrink-0">
                     <Users className="w-5 h-5" />
@@ -935,7 +1269,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                     <p className="text-2xl font-black text-slate-900 mt-1.5 tabular-nums">
                       {paketList.length.toLocaleString('id-ID')}
                     </p>
-                    <p className="text-[11px] text-slate-500 mt-1">Tersedia di bank soal</p>
+                    <p className="text-[11px] text-slate-500 mt-1.5">Tersedia di bank soal</p>
                   </div>
                   <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
                     <BookOpen className="w-5 h-5" />
@@ -948,7 +1282,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                     <p className="text-2xl font-black text-slate-900 mt-1.5 tabular-nums">
                       {nilaiList.length.toLocaleString('id-ID')}
                     </p>
-                    <p className="text-[11px] text-slate-500 mt-1">Rekaman hasil ujian</p>
+                    <p className="text-[11px] text-slate-500 mt-1.5">Rekaman hasil ujian</p>
                   </div>
                   <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
                     <FileSpreadsheet className="w-5 h-5" />
@@ -961,7 +1295,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                     <p className="text-2xl font-black text-[#1e3a5f] mt-1.5 tabular-nums">
                       {avgNilaiAll}
                     </p>
-                    <p className="text-[11px] text-slate-500 mt-1">Keseluruhan data nilai</p>
+                    <p className="text-[11px] text-slate-500 mt-1.5">Keseluruhan data nilai</p>
                   </div>
                   <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
                     <Award className="w-5 h-5" />
@@ -969,226 +1303,508 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                 </div>
               </div>
 
-              {/* Baris 2: Aktivitas Terbaru (2 kolom) + Widget Analitik & Status DB (1 kolom) */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-                {/* Kiri: Aktivitas Ujian Terbaru */}
-                <div className="lg:col-span-2 bg-white border border-slate-200/80 rounded-2xl shadow-sm overflow-hidden">
-                  <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+              {/* Baris 2: Chart Rata-rata Skor per Mapel (7) + Donut Distribusi Ketuntasan (5) */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                {/* Kiri: Rata-rata Skor per Mata Pelajaran */}
+                <div className="lg:col-span-7 bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm flex flex-col">
+                  <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
                     <div>
                       <h2 className="text-sm sm:text-base font-bold text-slate-900">
-                        Aktivitas Ujian Terbaru
+                        Rata-rata Skor per Mata Pelajaran
                       </h2>
                       <p className="text-xs text-slate-500 mt-0.5">
-                        8 rekaman nilai terakhir yang masuk ke Supabase
+                        Diurutkan dari rata-rata terendah ke tertinggi
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('nilai')}
-                      className="inline-flex items-center gap-1 text-xs font-bold text-[#1e3a5f] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
-                    >
-                      <span>Lihat Semua</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs sm:text-sm border-collapse min-w-[560px]">
-                      <thead>
-                        <tr className="bg-slate-50/90 text-slate-500 text-[11px] font-bold uppercase tracking-wider border-b border-slate-200/80">
-                          <th className="px-5 py-3">Nama Peserta</th>
-                          <th className="px-4 py-3 whitespace-nowrap">Kelas</th>
-                          <th className="px-4 py-3 whitespace-nowrap">Mapel</th>
-                          <th className="px-4 py-3 text-center whitespace-nowrap">Skor</th>
-                          <th className="px-5 py-3 text-right whitespace-nowrap">Selesai</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {recentNilai.length === 0 ? (
-                          <tr>
-                            <td colSpan={5} className="px-5 py-10 text-center text-sm text-slate-400">
-                              Belum ada aktivitas nilai ujian masuk.
-                            </td>
-                          </tr>
-                        ) : (
-                          recentNilai.map((item) => {
-                            const score = Number(item.skor ?? item.nilai ?? 0);
-                            const displayName = item.nama_siswa || item.nama_lengkap;
-                            return (
-                              <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
-                                <td
-                                  className="px-5 py-3 font-semibold text-slate-900 truncate max-w-[210px]"
-                                  title={displayName}
-                                >
-                                  {displayName}
-                                </td>
-                                <td className="px-4 py-3 text-slate-600 whitespace-nowrap">
-                                  {item.kelas}
-                                </td>
-                                <td className="px-4 py-3 text-slate-600 whitespace-nowrap">
-                                  {item.mata_pelajaran}
-                                </td>
-                                <td className="px-4 py-3 text-center whitespace-nowrap">
-                                  <span
-                                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold tabular-nums border ${
-                                      score >= 75
-                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                        : score >= 60
-                                        ? 'bg-amber-50 text-amber-800 border-amber-200'
-                                        : 'bg-rose-50 text-rose-700 border-rose-200'
-                                    }`}
-                                  >
-                                    {score}
-                                  </span>
-                                </td>
-                                <td className="px-5 py-3 text-right text-xs text-slate-500 whitespace-nowrap">
-                                  <span className="inline-flex items-center gap-1 justify-end tabular-nums">
-                                    <Clock className="w-3 h-3 text-slate-400 shrink-0" />
-                                    {formatIndonesianDateTime(item.waktu_selesai)}
-                                  </span>
-                                </td>
-                              </tr>
-                            );
-                          })
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                {/* Kanan: Distribusi Ketuntasan, Rata-rata per Tingkat & Status Database */}
-                <div className="space-y-4">
-                  <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm space-y-4">
-                    <div>
-                      <h2 className="text-sm font-bold text-slate-900">
-                        Distribusi Ketuntasan
-                      </h2>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        Proporsi dari {distribusiKetuntasan.total.toLocaleString('id-ID')} rekaman nilai
-                      </p>
-                    </div>
-
-                    <div className="space-y-3">
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between text-xs gap-2">
-                          <span className="font-semibold text-slate-700">Tuntas (≥ 75)</span>
-                          <span className="text-slate-500 tabular-nums">
-                            <strong className="text-emerald-700">
-                              {distribusiKetuntasan.tuntas.toLocaleString('id-ID')}
-                            </strong>{' '}
-                            ({distribusiKetuntasan.pctTuntas}%)
-                          </span>
-                        </div>
-                        <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
-                          <div
-                            className="h-full rounded-full bg-emerald-500 transition-all duration-500"
-                            style={{ width: `${distribusiKetuntasan.pctTuntas}%` }}
-                          />
-                        </div>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between text-xs gap-2">
-                          <span className="font-semibold text-slate-700">Cukup (60–74)</span>
-                          <span className="text-slate-500 tabular-nums">
-                            <strong className="text-amber-700">
-                              {distribusiKetuntasan.cukup.toLocaleString('id-ID')}
-                            </strong>{' '}
-                            ({distribusiKetuntasan.pctCukup}%)
-                          </span>
-                        </div>
-                        <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
-                          <div
-                            className="h-full rounded-full bg-amber-400 transition-all duration-500"
-                            style={{ width: `${distribusiKetuntasan.pctCukup}%` }}
-                          />
-                        </div>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between text-xs gap-2">
-                          <span className="font-semibold text-slate-700">Perlu Remedial (&lt; 60)</span>
-                          <span className="text-slate-500 tabular-nums">
-                            <strong className="text-rose-700">
-                              {distribusiKetuntasan.remedial.toLocaleString('id-ID')}
-                            </strong>{' '}
-                            ({distribusiKetuntasan.pctRemedial}%)
-                          </span>
-                        </div>
-                        <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
-                          <div
-                            className="h-full rounded-full bg-rose-500 transition-all duration-500"
-                            style={{ width: `${distribusiKetuntasan.pctRemedial}%` }}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm space-y-4">
-                    <div>
-                      <h2 className="text-sm font-bold text-slate-900">
-                        Rata-rata per Tingkat
-                      </h2>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        Dikelompokkan dari awalan kelas peserta
-                      </p>
-                    </div>
-
-                    <div className="space-y-3">
-                      {rataRataPerTingkat.map((row) => (
-                        <div key={row.label} className="space-y-1.5">
-                          <div className="flex items-center justify-between text-xs gap-2">
-                            <span className="font-semibold text-slate-700">
-                              Kelas {row.label}{' '}
-                              <span className="font-normal text-slate-400 tabular-nums">
-                                ({row.count.toLocaleString('id-ID')} nilai)
-                              </span>
-                            </span>
-                            <span className="font-bold text-[#1e3a5f] tabular-nums">
-                              {row.avg.toFixed(1)}
-                            </span>
-                          </div>
-                          <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
-                            <div
-                              className="h-full rounded-full bg-[#1e3a5f] transition-all duration-500"
-                              style={{ width: `${Math.min(100, Math.max(0, row.avg))}%` }}
-                            />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                        Status Database
-                      </h3>
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700">
-                        <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                        Terhubung
+                    <div className="hidden sm:flex items-center gap-2.5 text-[10px] font-semibold text-slate-500 shrink-0">
+                      <span className="inline-flex items-center gap-1">
+                        <span className="w-2 h-2 rounded-full bg-rose-500" /> &lt;60
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <span className="w-2 h-2 rounded-full bg-amber-400" /> 60–74
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <span className="w-2 h-2 rounded-full bg-emerald-500" /> ≥75
                       </span>
                     </div>
-                    <div className="text-xs text-slate-600 space-y-1.5 pt-2 border-t border-slate-100">
-                      <div className="flex justify-between">
-                        <span>Data Guru</span>
-                        <span className="font-bold text-slate-800 tabular-nums">
-                          {guruList.length.toLocaleString('id-ID')} akun
-                        </span>
+                  </div>
+
+                  {rataRataPerMapel.length === 0 ? (
+                    <div className="flex-1 flex items-center justify-center py-10 text-sm text-slate-400">
+                      Belum ada data nilai untuk ditampilkan.
+                    </div>
+                  ) : (
+                    <div className="pt-4 space-y-3 max-h-[340px] overflow-y-auto pr-1">
+                      {rataRataPerMapel.map((row) => {
+                        const barColor =
+                          row.avg >= 75
+                            ? 'bg-emerald-500'
+                            : row.avg >= 60
+                            ? 'bg-amber-400'
+                            : 'bg-rose-500';
+                        const scoreColor =
+                          row.avg >= 75
+                            ? 'text-emerald-700'
+                            : row.avg >= 60
+                            ? 'text-amber-700'
+                            : 'text-rose-700';
+                        return (
+                          <div key={row.mapel} className="space-y-1">
+                            <div className="flex items-center justify-between gap-2 text-xs">
+                              <span
+                                className="font-semibold text-slate-700 truncate"
+                                title={row.mapel}
+                              >
+                                {row.mapel}{' '}
+                                <span className="font-normal text-slate-400 tabular-nums">
+                                  ({row.count.toLocaleString('id-ID')})
+                                </span>
+                              </span>
+                              <span className={`font-bold tabular-nums shrink-0 ${scoreColor}`}>
+                                {row.avg.toFixed(1)}
+                              </span>
+                            </div>
+                            <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                              <div
+                                className={`h-full rounded-full ${barColor} transition-all duration-500`}
+                                style={{ width: `${Math.min(100, Math.max(2, row.avg))}%` }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Kanan: SVG Donut Distribusi Ketuntasan + Chip Tingkat + Status Koneksi */}
+                <div className="lg:col-span-5 bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm flex flex-col justify-between gap-4">
+                  <div>
+                    <h2 className="text-sm sm:text-base font-bold text-slate-900">
+                      Distribusi Ketuntasan
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Proporsi dari {distribusiKetuntasan.total.toLocaleString('id-ID')} hasil ujian
+                    </p>
+                  </div>
+
+                  {/* Donut + Legend */}
+                  {(() => {
+                    const radius = 56;
+                    const circumference = 2 * Math.PI * radius;
+                    const total = distribusiKetuntasan.total;
+                    const lenTuntas =
+                      total > 0 ? (distribusiKetuntasan.tuntas / total) * circumference : 0;
+                    const lenCukup =
+                      total > 0 ? (distribusiKetuntasan.cukup / total) * circumference : 0;
+                    const lenRemedial =
+                      total > 0 ? (distribusiKetuntasan.remedial / total) * circumference : 0;
+
+                    return (
+                      <div className="flex flex-col sm:flex-row items-center gap-5">
+                        <div className="relative w-36 h-36 shrink-0">
+                          <svg
+                            viewBox="0 0 144 144"
+                            className="w-full h-full -rotate-90"
+                            role="img"
+                            aria-label="Diagram donut distribusi ketuntasan nilai"
+                          >
+                            <circle
+                              cx="72"
+                              cy="72"
+                              r={radius}
+                              fill="none"
+                              stroke="#f1f5f9"
+                              strokeWidth="18"
+                            />
+                            {total > 0 && (
+                              <>
+                                <circle
+                                  cx="72"
+                                  cy="72"
+                                  r={radius}
+                                  fill="none"
+                                  stroke="#10b981"
+                                  strokeWidth="18"
+                                  strokeDasharray={`${lenTuntas} ${circumference}`}
+                                  strokeDashoffset={0}
+                                />
+                                <circle
+                                  cx="72"
+                                  cy="72"
+                                  r={radius}
+                                  fill="none"
+                                  stroke="#fbbf24"
+                                  strokeWidth="18"
+                                  strokeDasharray={`${lenCukup} ${circumference}`}
+                                  strokeDashoffset={-lenTuntas}
+                                />
+                                <circle
+                                  cx="72"
+                                  cy="72"
+                                  r={radius}
+                                  fill="none"
+                                  stroke="#f43f5e"
+                                  strokeWidth="18"
+                                  strokeDasharray={`${lenRemedial} ${circumference}`}
+                                  strokeDashoffset={-(lenTuntas + lenCukup)}
+                                />
+                              </>
+                            )}
+                          </svg>
+                          <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+                            <span className="text-xl font-black text-slate-900 tabular-nums leading-none">
+                              {total.toLocaleString('id-ID')}
+                            </span>
+                            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mt-1">
+                              Nilai
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="w-full space-y-2.5 text-xs">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-2 font-semibold text-slate-700">
+                              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
+                              Tuntas (≥ 75)
+                            </span>
+                            <span className="tabular-nums text-slate-500">
+                              <strong className="text-emerald-700">
+                                {distribusiKetuntasan.tuntas.toLocaleString('id-ID')}
+                              </strong>{' '}
+                              ({distribusiKetuntasan.pctTuntas}%)
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-2 font-semibold text-slate-700">
+                              <span className="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0" />
+                              Cukup (60–74)
+                            </span>
+                            <span className="tabular-nums text-slate-500">
+                              <strong className="text-amber-700">
+                                {distribusiKetuntasan.cukup.toLocaleString('id-ID')}
+                              </strong>{' '}
+                              ({distribusiKetuntasan.pctCukup}%)
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-2 font-semibold text-slate-700">
+                              <span className="w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0" />
+                              Remedial (&lt; 60)
+                            </span>
+                            <span className="tabular-nums text-slate-500">
+                              <strong className="text-rose-700">
+                                {distribusiKetuntasan.remedial.toLocaleString('id-ID')}
+                              </strong>{' '}
+                              ({distribusiKetuntasan.pctRemedial}%)
+                            </span>
+                          </div>
+                        </div>
                       </div>
-                      <div className="flex justify-between">
-                        <span>Siswa Terkunci</span>
-                        <span
-                          className={`font-bold tabular-nums ${
+                    );
+                  })()}
+
+                  {/* 3 Chip Rata-rata per Tingkat (berbasis awalan kelas) */}
+                  <div className="grid grid-cols-3 gap-2 pt-3 border-t border-slate-100">
+                    {rataRataPerTingkat.map((row) => (
+                      <div
+                        key={row.label}
+                        className="rounded-xl bg-slate-50 border border-slate-200/80 px-2.5 py-2 text-center"
+                      >
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          Kelas {row.label}
+                        </p>
+                        <p className="text-base font-black text-[#1e3a5f] tabular-nums mt-0.5 leading-tight">
+                          {row.avg.toFixed(1)}
+                        </p>
+                        <p className="text-[10px] text-slate-400 tabular-nums mt-0.5">
+                          {row.count.toLocaleString('id-ID')} nilai
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Baris Status Koneksi Ringkas */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-100 text-[11px] text-slate-600">
+                    <span className="inline-flex items-center gap-1.5 font-bold text-emerald-700">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                      Terhubung
+                    </span>
+                    <div className="flex items-center gap-3">
+                      <span>
+                        Guru:{' '}
+                        <strong className="text-slate-800 tabular-nums">
+                          {guruList.length.toLocaleString('id-ID')}
+                        </strong>
+                      </span>
+                      <span>
+                        Terkunci:{' '}
+                        <strong
+                          className={`tabular-nums ${
                             siswaTerkunciCount > 0 ? 'text-rose-600' : 'text-emerald-700'
                           }`}
                         >
-                          {siswaTerkunciCount.toLocaleString('id-ID')} akun
-                        </span>
-                      </div>
+                          {siswaTerkunciCount.toLocaleString('id-ID')}
+                        </strong>
+                      </span>
                     </div>
                   </div>
+                </div>
+              </div>
+
+              {/* Baris 3 (Full Width): Progres Pengerjaan Ujian (Angkatan -> Kelas -> Detail Siswa) */}
+              <div className="bg-white border border-slate-200/80 rounded-2xl shadow-sm overflow-hidden">
+                <div className="p-5 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm sm:text-base font-bold text-slate-900">
+                      Progres Pengerjaan Ujian
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Klik baris kelas untuk melihat daftar peserta yang belum dan sudah selesai
+                    </p>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                    <select
+                      aria-label="Pilih mata pelajaran progres ujian"
+                      value={progressMapel}
+                      onChange={(e) => setProgressMapel(e.target.value)}
+                      className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f] min-w-[200px]"
+                    >
+                      {progressMapelOptions.length === 0 ? (
+                        <option value="">Belum ada mata pelajaran</option>
+                      ) : (
+                        progressMapelOptions.map((m) => (
+                          <option key={m} value={m}>
+                            {m}
+                          </option>
+                        ))
+                      )}
+                    </select>
+
+                    <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200/70">
+                      {(['', 'X', 'XI', 'XII'] as const).map((lvl) => {
+                        const isActive = progressTingkat === lvl;
+                        return (
+                          <button
+                            key={lvl || 'all'}
+                            type="button"
+                            onClick={() => setProgressTingkat(lvl)}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                              isActive
+                                ? 'bg-[#1e3a5f] text-white shadow-xs'
+                                : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                          >
+                            {lvl || 'Semua'}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs sm:text-sm border-collapse min-w-[660px]">
+                    <thead>
+                      <tr className="bg-slate-50/90 text-slate-500 text-[11px] font-bold uppercase tracking-wider border-b border-slate-200/80">
+                        <th className="px-5 py-3">Kelas</th>
+                        <th className="px-4 py-3 text-center">Total</th>
+                        <th className="px-4 py-3 text-center">Sudah</th>
+                        <th className="px-4 py-3 text-center">Belum</th>
+                        <th className="px-4 py-3 min-w-[200px]">Progres</th>
+                        <th className="px-5 py-3 text-right">Rata-rata</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {classProgressData.rows.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} className="px-5 py-10 text-center text-sm text-slate-400">
+                            Belum ada data peserta untuk filter angkatan ini.
+                          </td>
+                        </tr>
+                      ) : (
+                        classProgressData.rows.map((row) => (
+                          <tr
+                            key={row.kelas}
+                            onClick={() => {
+                              setProgressModalKelas(row.kelas);
+                              setProgressModalTab('belum');
+                              setProgressModalSearch('');
+                              setCopiedBelumList(false);
+                            }}
+                            className="hover:bg-slate-50/90 transition-colors cursor-pointer group"
+                          >
+                            <td className="px-5 py-3 font-bold text-slate-900 whitespace-nowrap">
+                              <span className="inline-flex items-center gap-1.5 group-hover:text-[#1e3a5f]">
+                                <span>{row.kelas}</span>
+                                <ArrowRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-[#1e3a5f]" />
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-center font-semibold text-slate-700 tabular-nums">
+                              {row.total.toLocaleString('id-ID')}
+                            </td>
+                            <td className="px-4 py-3 text-center font-bold text-emerald-700 tabular-nums">
+                              {row.sudah.toLocaleString('id-ID')}
+                            </td>
+                            <td className="px-4 py-3 text-center font-bold tabular-nums">
+                              <span className={row.belum > 0 ? 'text-rose-600' : 'text-slate-400'}>
+                                {row.belum.toLocaleString('id-ID')}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="flex items-center gap-2.5">
+                                <div className="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden">
+                                  <div
+                                    className={`h-full rounded-full transition-all duration-500 ${
+                                      row.pct >= 100 ? 'bg-emerald-500' : 'bg-[#1e3a5f]'
+                                    }`}
+                                    style={{ width: `${row.pct}%` }}
+                                  />
+                                </div>
+                                <span className="text-xs font-bold text-slate-700 tabular-nums w-9 text-right">
+                                  {row.pct}%
+                                </span>
+                              </div>
+                            </td>
+                            <td className="px-5 py-3 text-right font-bold tabular-nums text-[#1e3a5f]">
+                              {row.avg !== null ? row.avg.toFixed(1) : '-'}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                    {classProgressData.rows.length > 0 && (
+                      <tfoot>
+                        <tr className="bg-slate-50 border-t border-slate-200 font-bold text-slate-800 text-xs sm:text-sm">
+                          <td className="px-5 py-3">
+                            Total ({progressTingkat || 'Semua'})
+                          </td>
+                          <td className="px-4 py-3 text-center tabular-nums">
+                            {classProgressData.total.toLocaleString('id-ID')}
+                          </td>
+                          <td className="px-4 py-3 text-center text-emerald-700 tabular-nums">
+                            {classProgressData.sudah.toLocaleString('id-ID')}
+                          </td>
+                          <td className="px-4 py-3 text-center text-rose-600 tabular-nums">
+                            {classProgressData.belum.toLocaleString('id-ID')}
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-2.5">
+                              <div className="flex-1 h-2 rounded-full bg-slate-200/80 overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full ${
+                                    classProgressData.pct >= 100 ? 'bg-emerald-500' : 'bg-[#1e3a5f]'
+                                  }`}
+                                  style={{ width: `${classProgressData.pct}%` }}
+                                />
+                              </div>
+                              <span className="text-xs font-bold text-slate-800 tabular-nums w-9 text-right">
+                                {classProgressData.pct}%
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-5 py-3 text-right text-[#1e3a5f] tabular-nums">
+                            {classProgressData.avg !== null ? classProgressData.avg.toFixed(1) : '-'}
+                          </td>
+                        </tr>
+                      </tfoot>
+                    )}
+                  </table>
+                </div>
+
+                <div className="px-5 py-3 bg-slate-50/70 border-t border-slate-100 text-[11px] text-slate-500">
+                  Status &ldquo;Belum&rdquo; mencakup siswa yang belum login, sedang mengerjakan, atau akunnya terkunci. Gunakan tombol <strong>Refresh</strong> di atas untuk memperbarui data.
+                </div>
+              </div>
+
+              {/* Baris 4 (Full Width): Aktivitas Ujian Terbaru */}
+              <div className="bg-white border border-slate-200/80 rounded-2xl shadow-sm overflow-hidden">
+                <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm sm:text-base font-bold text-slate-900">
+                      Aktivitas Ujian Terbaru
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      8 hasil ujian terbaru
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('nilai')}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-[#1e3a5f] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <span>Lihat Semua</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs sm:text-sm border-collapse min-w-[680px]">
+                    <thead>
+                      <tr className="bg-slate-50/90 text-slate-500 text-[11px] font-bold uppercase tracking-wider border-b border-slate-200/80">
+                        <th className="px-5 py-3">Nama Peserta</th>
+                        <th className="px-4 py-3 whitespace-nowrap">Kelas</th>
+                        <th className="px-4 py-3 whitespace-nowrap">Mapel</th>
+                        <th className="px-4 py-3 text-center whitespace-nowrap">Skor</th>
+                        <th className="px-5 py-3 text-right whitespace-nowrap">Selesai</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {recentNilai.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="px-5 py-10 text-center text-sm text-slate-400">
+                            Belum ada aktivitas nilai ujian masuk.
+                          </td>
+                        </tr>
+                      ) : (
+                        recentNilai.map((item) => {
+                          const score = Number(item.skor ?? item.nilai ?? 0);
+                          const displayName = item.nama_siswa || item.nama_lengkap;
+                          return (
+                            <tr
+                              key={item.id}
+                              onClick={() => handleOpenDetailNilai(item)}
+                              className="cursor-pointer hover:bg-slate-50/80 transition-colors"
+                              title="Klik untuk melihat detail jawaban peserta"
+                            >
+                              <td
+                                className="px-5 py-3 font-semibold text-slate-900"
+                                title={displayName}
+                              >
+                                {displayName}
+                              </td>
+                              <td className="px-4 py-3 text-slate-600 whitespace-nowrap">
+                                {item.kelas}
+                              </td>
+                              <td className="px-4 py-3 text-slate-600 whitespace-nowrap">
+                                {item.mata_pelajaran}
+                              </td>
+                              <td className="px-4 py-3 text-center whitespace-nowrap">
+                                <span
+                                  className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold tabular-nums border ${
+                                    score >= 75
+                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                      : score >= 60
+                                      ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                      : 'bg-rose-50 text-rose-700 border-rose-200'
+                                  }`}
+                                >
+                                  {score}
+                                </span>
+                              </td>
+                              <td className="px-5 py-3 text-right text-xs text-slate-500 whitespace-nowrap">
+                                <span className="inline-flex items-center gap-1 justify-end tabular-nums">
+                                  <Clock className="w-3 h-3 text-slate-400 shrink-0" />
+                                  {formatIndonesianDateTime(item.waktu_selesai)}
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
                 </div>
               </div>
             </div>
@@ -2349,7 +2965,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                       Arsip &amp; Pembersihan Database
                     </h2>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      Simpan cadangan lengkap antar periode ujian ke Google Drive, lalu bersihkan tabel jawaban agar Supabase tetap ringan.
+                      Simpan cadangan lengkap antar periode ujian ke Google Drive, lalu bersihkan data jawaban agar penyimpanan tetap ringan.
                     </p>
                   </div>
 
@@ -2394,7 +3010,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                             • <strong>Sheet 2:</strong> Paket_Soal ({paketList.length.toLocaleString('id-ID')} paket)
                           </p>
                           <p>
-                            • <strong>Sheet 3:</strong> Butir_Soal (seluruh bank soal di Supabase)
+                            • <strong>Sheet 3:</strong> Butir_Soal (seluruh bank soal tersimpan)
                           </p>
                         </div>
                       </div>
@@ -2464,7 +3080,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                               Bersihkan Data Jawaban Siswa
                             </h3>
                             <p className="text-xs text-rose-800/85 mt-0.5 leading-relaxed">
-                              Tindakan ini <strong>hanya menghapus seluruh data jawaban pada tabel <code>nilai</code></strong> di Supabase untuk mengosongkan ruang penyimpanan periode baru.
+                              Tindakan ini <strong>hanya menghapus seluruh data jawaban pada data <code>nilai</code></strong> di sistem untuk mengosongkan ruang penyimpanan periode baru.
                             </p>
                           </div>
                         </div>
@@ -2983,10 +3599,249 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
         </div>
       )}
 
+      {/* Modal Daftar Peserta per Kelas (Progres Pengerjaan Ujian) */}
+      {activeProgressClassDetail && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setProgressModalKelas(null)}
+        >
+          <div
+            className="bg-white rounded-2xl w-full max-w-3xl max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-[#1e3a5f]/10 text-[#1e3a5f] border border-[#1e3a5f]/15 flex items-center justify-center shrink-0">
+                  <Users className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-base sm:text-lg font-bold text-slate-800 truncate">
+                    Daftar Peserta — {activeProgressClassDetail.kelas} &bull; {progressMapel || '-'}
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+                    Total {activeProgressClassDetail.total} siswa &bull;{' '}
+                    <span className="text-emerald-700 font-semibold">
+                      {activeProgressClassDetail.sudah} sudah
+                    </span>{' '}
+                    &bull;{' '}
+                    <span className="text-rose-600 font-semibold">
+                      {activeProgressClassDetail.belum} belum
+                    </span>
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setProgressModalKelas(null)}
+                aria-label="Tutup daftar peserta"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Tabs + Search + Salin Daftar */}
+            <div className="px-6 py-3.5 bg-slate-50/70 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="inline-flex items-center p-1 rounded-xl bg-slate-200/70 shrink-0 self-start">
+                <button
+                  type="button"
+                  onClick={() => setProgressModalTab('belum')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                    progressModalTab === 'belum'
+                      ? 'bg-[#1e3a5f] text-white shadow-xs'
+                      : 'text-slate-700 hover:text-slate-900'
+                  }`}
+                >
+                  Belum Selesai ({activeProgressClassDetail.belum})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setProgressModalTab('sudah')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                    progressModalTab === 'sudah'
+                      ? 'bg-[#1e3a5f] text-white shadow-xs'
+                      : 'text-slate-700 hover:text-slate-900'
+                  }`}
+                >
+                  Sudah Selesai ({activeProgressClassDetail.sudah})
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2 flex-1 sm:max-w-sm">
+                <div className="relative flex-1">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={progressModalSearch}
+                    onChange={(e) => setProgressModalSearch(e.target.value)}
+                    placeholder="Cari nama atau no. peserta..."
+                    className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f]"
+                  />
+                </div>
+                {progressModalTab === 'belum' && (
+                  <button
+                    type="button"
+                    disabled={filteredModalBelum.length === 0}
+                    onClick={handleCopyBelumList}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 text-slate-700 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    {copiedBelumList ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        <span className="text-emerald-700">Tersalin</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Salin Daftar</span>
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* List Content */}
+            <div className="overflow-y-auto flex-1">
+              {progressModalTab === 'belum' ? (
+                filteredModalBelum.length === 0 ? (
+                  <div className="py-12 px-6 text-center text-sm text-slate-400">
+                    {activeProgressClassDetail.belum === 0
+                      ? 'Seluruh peserta kelas ini sudah menyelesaikan mata pelajaran terpilih.'
+                      : 'Tidak ada peserta yang cocok dengan pencarian.'}
+                  </div>
+                ) : (
+                  <table className="w-full text-left text-xs sm:text-sm border-collapse">
+                    <thead className="sticky top-0 z-10">
+                      <tr className="bg-slate-50/95 text-slate-500 text-[11px] font-bold uppercase tracking-wider border-b border-slate-200/80">
+                        <th className="px-5 py-2.5 w-12 text-center">No</th>
+                        <th className="px-4 py-2.5">Nama Peserta</th>
+                        <th className="px-4 py-2.5 whitespace-nowrap">No. Peserta</th>
+                        <th className="px-4 py-2.5 whitespace-nowrap">Ruang</th>
+                        <th className="px-5 py-2.5 text-right whitespace-nowrap">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredModalBelum.map((s, idx) => {
+                        const isLocked = s.status !== 'Aktif';
+                        return (
+                          <tr key={s.id} className="hover:bg-slate-50/80">
+                            <td className="px-5 py-2.5 text-center text-slate-400 tabular-nums">
+                              {idx + 1}
+                            </td>
+                            <td className="px-4 py-2.5 font-semibold text-slate-900">
+                              {s.nama_lengkap}
+                            </td>
+                            <td className="px-4 py-2.5 font-mono text-xs text-slate-600 whitespace-nowrap">
+                              {s.no_peserta}
+                            </td>
+                            <td className="px-4 py-2.5 text-slate-600 whitespace-nowrap">
+                              {s.ruang || '-'}
+                            </td>
+                            <td className="px-5 py-2.5 text-right whitespace-nowrap">
+                              {isLocked ? (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold">
+                                  Terkunci
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-semibold">
+                                  Belum
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )
+              ) : filteredModalSudah.length === 0 ? (
+                <div className="py-12 px-6 text-center text-sm text-slate-400">
+                  {activeProgressClassDetail.sudah === 0
+                    ? 'Belum ada peserta kelas ini yang mengumpulkan nilai.'
+                    : 'Tidak ada peserta yang cocok dengan pencarian.'}
+                </div>
+              ) : (
+                <table className="w-full text-left text-xs sm:text-sm border-collapse">
+                  <thead className="sticky top-0 z-10">
+                    <tr className="bg-slate-50/95 text-slate-500 text-[11px] font-bold uppercase tracking-wider border-b border-slate-200/80">
+                      <th className="px-5 py-2.5 w-12 text-center">No</th>
+                      <th className="px-4 py-2.5">Nama Peserta</th>
+                      <th className="px-4 py-2.5 whitespace-nowrap">No. Peserta</th>
+                      <th className="px-4 py-2.5 whitespace-nowrap">Ruang</th>
+                      <th className="px-4 py-2.5 text-center whitespace-nowrap">Skor</th>
+                      <th className="px-5 py-2.5 text-right whitespace-nowrap">Selesai</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredModalSudah.map((entry, idx) => {
+                      const score = Number(entry.nilai.skor ?? entry.nilai.nilai ?? 0);
+                      return (
+                        <tr
+                          key={`${entry.siswa.id}-${entry.nilai.id}`}
+                          onClick={() => handleOpenDetailNilai(entry.nilai)}
+                          className="hover:bg-slate-50/90 cursor-pointer transition-colors"
+                          title="Klik untuk membuka detail jawaban peserta"
+                        >
+                          <td className="px-5 py-2.5 text-center text-slate-400 tabular-nums">
+                            {idx + 1}
+                          </td>
+                          <td className="px-4 py-2.5 font-semibold text-slate-900">
+                            {entry.siswa.nama_lengkap}
+                          </td>
+                          <td className="px-4 py-2.5 font-mono text-xs text-slate-600 whitespace-nowrap">
+                            {entry.siswa.no_peserta}
+                          </td>
+                          <td className="px-4 py-2.5 text-slate-600 whitespace-nowrap">
+                            {entry.siswa.ruang || '-'}
+                          </td>
+                          <td className="px-4 py-2.5 text-center whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold tabular-nums border ${
+                                score >= 75
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : score >= 60
+                                  ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                  : 'bg-rose-50 text-rose-700 border-rose-200'
+                              }`}
+                            >
+                              {score}
+                            </span>
+                          </td>
+                          <td className="px-5 py-2.5 text-right text-xs text-slate-500 whitespace-nowrap tabular-nums">
+                            {formatIndonesianDateTime(entry.nilai.waktu_selesai)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
+            </div>
+
+            <div className="px-6 py-3 border-t border-slate-100 bg-slate-50/60 flex items-center justify-between gap-2 text-[11px] text-slate-500">
+              <span>
+                {progressModalTab === 'belum'
+                  ? 'Format Salin Daftar: Nama — Ruang'
+                  : 'Klik baris peserta untuk melihat rincian jawaban'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setProgressModalKelas(null)}
+                className="px-4 py-1.5 rounded-lg bg-[#1e3a5f] hover:bg-[#162d4a] text-white text-xs font-semibold cursor-pointer"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Modal Detail Jawaban Nilai */}
       {detailNilai && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={() => setDetailNilai(null)}
         >
           <div
@@ -3163,7 +4018,7 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
 
             <div className="px-6 py-5 space-y-4">
               <div className="rounded-xl bg-rose-50 border border-rose-200 p-3.5 text-xs text-rose-800 leading-relaxed">
-                Anda akan menghapus <strong>{nilaiList.length.toLocaleString('id-ID')} baris</strong> dari tabel <code>nilai</code> di Supabase. Data <strong>siswa</strong>, <strong>guru</strong>, <strong>paket_soal</strong>, dan <strong>butir_soal</strong> tetap aman.
+                Anda akan menghapus <strong>{nilaiList.length.toLocaleString('id-ID')} baris</strong> dari data <code>nilai</code> di sistem. Data <strong>siswa</strong>, <strong>guru</strong>, <strong>paket_soal</strong>, dan <strong>butir_soal</strong> tetap aman.
               </div>
 
               <label className="flex items-start gap-2.5 text-xs text-slate-700 cursor-pointer select-none">

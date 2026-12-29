@@ -100,7 +100,7 @@ export function SupabaseHealthMonitor() {
       setLastUpdated(formatWibTime(new Date()));
     } catch (err) {
       setErrorMessage(
-        err instanceof Error ? err.message : 'Terjadi kesalahan saat menghubungi Supabase.'
+        err instanceof Error ? err.message : 'Terjadi kesalahan saat menghubungi server.'
       );
     } finally {
       setLoading(false);

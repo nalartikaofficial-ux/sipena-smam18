@@ -29,7 +29,7 @@ export async function authenticateStaff(
       success: true,
       staff: {
         username: admins[0].username,
-        nama: admins[0].nama || 'Administrator',
+        nama: admins[0].nama || admins[0].nama_lengkap || admins[0].username,
         role: 'admin',
       },
     };
@@ -47,7 +47,7 @@ export async function authenticateStaff(
       success: true,
       staff: {
         username: proktors[0].username,
-        nama: proktors[0].nama || 'Proktor',
+        nama: proktors[0].nama || proktors[0].nama_lengkap || proktors[0].username,
         role: 'proktor',
       },
     };
