@@ -1038,11 +1038,13 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
       <div className="px-5 py-5 border-b border-white/15 flex items-center justify-between gap-2">
         <div className="flex items-center gap-3 min-w-0">
           <img
-            src="/sipena-logo.jpeg"
+            src="/images/logo-sipena-clean.png"
             alt="Logo SIPENA"
+            width={40}
+            height={40}
             loading="eager"
             decoding="sync"
-            className="w-10 h-10 rounded-full object-contain bg-white border border-white/20 shadow-sm shrink-0"
+            className="w-10 h-10 shrink-0 rounded-full object-contain"
           />
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">

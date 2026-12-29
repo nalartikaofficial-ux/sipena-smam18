@@ -364,11 +364,13 @@ export function ExamRoom({
           {/* Left: Logo + Subject / Student */}
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <img
-              src="/sipena-logo.jpeg"
+              src="/images/logo-sipena-clean.png"
               alt="Logo SIPENA"
+              width={40}
+              height={40}
               loading="eager"
               decoding="sync"
-              className="hidden sm:block w-9 h-9 rounded-full object-contain bg-white border border-slate-200 shrink-0"
+              className="hidden sm:block w-10 h-10 shrink-0 rounded-full object-contain"
             />
 
             <div className="min-w-0">

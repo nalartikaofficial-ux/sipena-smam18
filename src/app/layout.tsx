@@ -2,14 +2,16 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { ExambroToolbar } from '@/components/ExambroToolbar';
 
-const SCHOOL_LOGO_URL = '/sipena-logo.jpeg';
-
 export const metadata: Metadata = {
   title: 'SIPENA — SMA Muhammadiyah 18 Jakarta',
   description: 'Aplikasi Ujian Berbasis Komputer SMA Muhammadiyah 18 Jakarta',
   icons: {
-    icon: SCHOOL_LOGO_URL,
-    apple: SCHOOL_LOGO_URL,
+    icon: [
+      { url: '/favicon.ico?v=3', sizes: '16x16 32x32 48x48', type: 'image/x-icon' },
+      { url: '/images/logo-sipena-clean.png?v=3', sizes: '512x512', type: 'image/png' },
+    ],
+    shortcut: '/favicon.ico?v=3',
+    apple: '/images/logo-sipena-clean.png?v=3',
   },
 };
 

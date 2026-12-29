@@ -351,13 +351,13 @@ export default function HomePage() {
           <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <img
-                src="/sipena-logo.jpeg"
+                src="/images/logo-sipena-clean.png"
                 alt="Logo SIPENA"
-                width={44}
-                height={44}
+                width={48}
+                height={48}
                 loading="eager"
                 decoding="sync"
-                className="w-11 h-11 rounded-full object-contain bg-white border border-slate-200 shrink-0"
+                className="w-12 h-12 shrink-0 rounded-full object-contain"
               />
               <div className="min-w-0">
                 <h1 className="text-lg sm:text-xl font-black text-[#1e3a5f] leading-tight truncate">
@@ -644,17 +644,15 @@ export default function HomePage() {
       }`}
     >
       <div className="text-center space-y-4">
-        <div className="mx-auto w-20 h-20 rounded-full bg-white/10 border border-white/20 flex items-center justify-center shadow-xl">
-          <img
-            src="/sipena-logo.jpeg"
-            alt="Logo SIPENA SMA Muhammadiyah 18 Jakarta"
-            width={64}
-            height={64}
-            loading="eager"
-            decoding="sync"
-            className="w-16 h-16 rounded-full object-contain bg-white border border-white/30"
-          />
-        </div>
+        <img
+          src="/images/logo-sipena-clean.png"
+          alt="Logo SIPENA SMA Muhammadiyah 18 Jakarta"
+          width={80}
+          height={80}
+          loading="eager"
+          decoding="sync"
+          className="mx-auto w-20 h-20 shrink-0 rounded-full object-contain"
+        />
         <div className="space-y-1">
           <p className="text-sm font-bold text-white tracking-tight">
             SIPENA &mdash; SMA Muhammadiyah 18 Jakarta
@@ -692,13 +690,13 @@ export default function HomePage() {
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3.5">
                 <img
-                  src="/sipena-logo.jpeg"
+                  src="/images/logo-sipena-clean.png"
                   alt="Logo SIPENA SMA Muhammadiyah 18 Jakarta"
-                  width={48}
-                  height={48}
+                  width={64}
+                  height={64}
                   loading="eager"
                   decoding="sync"
-                  className="w-12 h-12 rounded-full object-contain bg-white border-2 border-white/30 shadow-lg shrink-0"
+                  className="w-14 h-14 xl:w-16 xl:h-16 shrink-0 rounded-full object-contain"
                 />
                 <div className="min-w-0">
                   <p className="text-[11px] uppercase tracking-wider text-slate-300 font-medium leading-none">
