@@ -2,11 +2,16 @@ export type QuestionType = 'PG' | 'PGK_MCMA' | 'PGK_KATEGORI' | 'PGK_MENJODOHKAN
 
 export type StaffRole = 'admin' | 'guru' | 'proktor';
 
+export type ExamAccessMode = 'all' | 'exambro_only';
+
 export interface AppSettings {
   logoUrl: string;
   title: string;
   subtitle: string;
   exitToken?: string;
+  batasPelanggaran: number;
+  modeAksesUjian: ExamAccessMode;
+  loginSiswaAktif: boolean;
 }
 
 export interface Siswa {

@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Check, X, GripVertical } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Check, GripVertical, ImageOff, X, ZoomIn } from 'lucide-react';
 import type { ExamAnswerValue, ExamQuestion } from '@/types';
 import { MathRenderer } from '@/components/MathRenderer';
 import { normalizeDriveImageUrl } from '@/lib/supabase';
@@ -21,9 +21,16 @@ export function QuestionRenderer({
 }: QuestionRendererProps) {
   const [selectedMatchChip, setSelectedMatchChip] = useState<string | null>(null);
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
+  const [imgError, setImgError] = useState(false);
+  const [zoomOpen, setZoomOpen] = useState(false);
 
   const qType = question.jenis_soal || 'PG';
   const imgUrl = normalizeDriveImageUrl(question.gambar_url);
+
+  useEffect(() => {
+    setImgError(false);
+    setZoomOpen(false);
+  }, [imgUrl, question.id]);
 
   const handlePgSelect = (letter: string) => {
     onChange(letter);
@@ -69,24 +76,69 @@ export function QuestionRenderer({
     <div className={`space-y-6 ${fontSizeClass}`}>
       {/* Gambar Soal jika ada */}
       {imgUrl && (
-        <div className="rounded-2xl border border-slate-200/90 bg-slate-50/80 p-3 sm:p-4 flex justify-center">
+        <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 sm:p-4 flex flex-col items-center justify-center">
+          {imgError ? (
+            <div className="py-6 px-4 text-center space-y-1.5 text-slate-500">
+              <ImageOff className="w-7 h-7 mx-auto text-slate-400" />
+              <p className="text-xs font-semibold">Gambar soal gagal dimuat.</p>
+              <p className="text-[11px] text-slate-400">
+                Periksa koneksi internet Anda atau laporkan ke pengawas ruang.
+              </p>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setZoomOpen(true)}
+              className="group relative inline-flex justify-center max-w-full cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/30 rounded-xl"
+              title="Ketuk untuk memperbesar gambar"
+            >
+              <img
+                src={imgUrl}
+                alt="Gambar Soal"
+                onError={() => setImgError(true)}
+                className="max-w-full max-h-80 object-contain rounded-xl"
+                loading="lazy"
+              />
+              <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-900/75 text-white text-[10px] font-semibold opacity-90 group-hover:opacity-100">
+                <ZoomIn className="w-3 h-3" />
+                <span>Perbesar</span>
+              </span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Modal Zoom Gambar Ringan */}
+      {zoomOpen && imgUrl && !imgError && (
+        <div
+          className="fixed inset-0 z-[70] bg-slate-950/90 flex items-center justify-center p-4"
+          onClick={() => setZoomOpen(false)}
+        >
+          <button
+            type="button"
+            onClick={() => setZoomOpen(false)}
+            aria-label="Tutup perbesaran gambar"
+            className="absolute top-4 right-4 p-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
           <img
             src={imgUrl}
-            alt="Gambar Soal"
-            className="max-h-80 object-contain rounded-xl"
-            loading="lazy"
+            alt="Perbesaran Gambar Soal"
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-full max-h-[88vh] object-contain rounded-xl bg-white p-2 shadow-2xl"
           />
         </div>
       )}
 
       {/* Teks Pertanyaan */}
-      <div className="text-slate-800 font-medium leading-[1.8] tracking-[0.005em] rich-content">
+      <div className="text-slate-800 font-medium leading-relaxed tracking-[0.005em] rich-content">
         <MathRenderer html={question.pertanyaan || ''} />
       </div>
 
       {/* 1. PILIHAN GANDA (PG) */}
       {qType === 'PG' && (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {(question.shuffledOptions || []).map((opt) => {
             const isSelected = String(answer || '').toUpperCase() === opt.key;
             return (
@@ -94,22 +146,22 @@ export function QuestionRenderer({
                 key={opt.key}
                 type="button"
                 onClick={() => handlePgSelect(opt.key)}
-                className={`w-full text-left flex items-start gap-3.5 sm:gap-4 p-4 sm:p-4.5 rounded-2xl border-2 transition-all cursor-pointer active:scale-[0.995] ${
+                className={`w-full min-h-[48px] text-left flex items-start gap-3.5 p-3.5 sm:p-4 rounded-xl border-2 transition-colors cursor-pointer ${
                   isSelected
-                    ? 'border-blue-600 bg-indigo-50/75 ring-1 ring-blue-600/20 shadow-xs'
-                    : 'border-slate-200/90 bg-white hover:border-blue-300 hover:bg-slate-50/80'
+                    ? 'border-[#1e3a5f] bg-[#1e3a5f]/5 shadow-xs'
+                    : 'border-slate-200 bg-white hover:border-[#1e3a5f]/40 hover:bg-slate-50/80'
                 }`}
               >
                 <span
-                  className={`shrink-0 w-9 h-9 rounded-xl flex items-center justify-center text-sm font-extrabold transition-colors ${
+                  className={`shrink-0 w-8 h-8 rounded-lg flex items-center justify-center text-sm font-extrabold transition-colors ${
                     isSelected
-                      ? 'bg-blue-700 text-white shadow-xs'
-                      : 'bg-slate-100 text-slate-700 border border-slate-200/90'
+                      ? 'bg-[#1e3a5f] text-white'
+                      : 'bg-slate-100 text-slate-700 border border-slate-200'
                   }`}
                 >
                   {opt.key}
                 </span>
-                <div className="flex-1 pt-1 text-slate-800 leading-relaxed">
+                <div className="flex-1 pt-0.5 text-slate-800 leading-relaxed min-w-0 break-words">
                   <MathRenderer html={opt.text} />
                 </div>
               </button>
@@ -120,8 +172,8 @@ export function QuestionRenderer({
 
       {/* 2. PILIHAN GANDA KOMPLEKS (PGK_MCMA) */}
       {qType === 'PGK_MCMA' && (
-        <div className="space-y-3">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-indigo-700 bg-indigo-50 border border-indigo-200/70 px-3 py-1.5 rounded-full">
+        <div className="space-y-2.5">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#1e3a5f] bg-[#1e3a5f]/10 border border-[#1e3a5f]/15 px-3 py-1.5 rounded-full">
             <Check className="w-3.5 h-3.5 stroke-[2.5]" />
             <span>Pilih lebih dari satu jawaban yang benar</span>
           </div>
@@ -133,16 +185,16 @@ export function QuestionRenderer({
                 key={opt.key}
                 type="button"
                 onClick={() => handleMcmaToggle(opt.key)}
-                className={`w-full text-left flex items-start gap-3.5 sm:gap-4 p-4 sm:p-4.5 rounded-2xl border-2 transition-all cursor-pointer active:scale-[0.995] ${
+                className={`w-full min-h-[48px] text-left flex items-start gap-3.5 p-3.5 sm:p-4 rounded-xl border-2 transition-colors cursor-pointer ${
                   isSelected
-                    ? 'border-blue-600 bg-indigo-50/75 ring-1 ring-blue-600/20 shadow-xs'
-                    : 'border-slate-200/90 bg-white hover:border-blue-300 hover:bg-slate-50/80'
+                    ? 'border-[#1e3a5f] bg-[#1e3a5f]/5 shadow-xs'
+                    : 'border-slate-200 bg-white hover:border-[#1e3a5f]/40 hover:bg-slate-50/80'
                 }`}
               >
                 <span
                   className={`shrink-0 w-7 h-7 mt-0.5 rounded-lg flex items-center justify-center border-2 transition-colors ${
                     isSelected
-                      ? 'bg-blue-700 border-blue-700 text-white'
+                      ? 'bg-[#1e3a5f] border-[#1e3a5f] text-white'
                       : 'bg-white border-slate-300 text-transparent'
                   }`}
                 >
@@ -150,12 +202,12 @@ export function QuestionRenderer({
                 </span>
                 <span
                   className={`shrink-0 font-extrabold pt-0.5 ${
-                    isSelected ? 'text-blue-800' : 'text-slate-600'
+                    isSelected ? 'text-[#1e3a5f]' : 'text-slate-600'
                   }`}
                 >
                   {opt.key}.
                 </span>
-                <div className="flex-1 pt-0.5 text-slate-800 leading-relaxed">
+                <div className="flex-1 pt-0.5 text-slate-800 leading-relaxed min-w-0 break-words">
                   <MathRenderer html={opt.text} />
                 </div>
               </button>
@@ -283,7 +335,7 @@ export function QuestionRenderer({
       {/* 4. PGK MENJODOHKAN (DRAG & DROP / TAP-TO-MATCH) */}
       {qType === 'PGK_MENJODOHKAN' && (
         <div className="space-y-4">
-          <p className="text-xs font-medium text-indigo-800 bg-indigo-50/70 border border-indigo-200/70 px-3.5 py-2.5 rounded-xl leading-relaxed">
+          <p className="text-xs font-medium text-[#1e3a5f] bg-[#1e3a5f]/5 border border-[#1e3a5f]/15 px-3.5 py-2.5 rounded-xl leading-relaxed">
             Seret (drag) pilihan di bawah ke kotak pasangan yang sesuai, atau ketuk pilihan lalu
             ketuk kotak tujuan.
           </p>
@@ -303,8 +355,8 @@ export function QuestionRenderer({
                   onClick={() => setSelectedMatchChip(isSelected ? null : rItem.text)}
                   className={`cursor-grab active:cursor-grabbing select-none inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
                     isSelected
-                      ? 'bg-blue-700 text-white border-blue-700 shadow-md scale-[1.02]'
-                      : 'bg-white text-slate-800 border-slate-200 hover:border-blue-400 hover:bg-indigo-50/30 shadow-2xs'
+                      ? 'bg-[#1e3a5f] text-white border-[#1e3a5f] shadow-xs scale-[1.02]'
+                      : 'bg-white text-slate-800 border-slate-200 hover:border-[#1e3a5f]/50 hover:bg-[#1e3a5f]/5'
                   }`}
                 >
                   <GripVertical className="w-3.5 h-3.5 opacity-60 shrink-0" />
@@ -327,10 +379,10 @@ export function QuestionRenderer({
               return (
                 <div
                   key={lItem.index}
-                  className={`grid grid-cols-1 sm:grid-cols-2 gap-3 items-center p-3.5 sm:p-4 rounded-2xl border-2 transition-colors ${
+                  className={`grid grid-cols-1 sm:grid-cols-2 gap-3 items-center p-3.5 sm:p-4 rounded-xl border-2 transition-colors ${
                     assignedVal
-                      ? 'border-blue-200 bg-indigo-50/30'
-                      : 'border-slate-200/90 bg-white'
+                      ? 'border-[#1e3a5f]/30 bg-[#1e3a5f]/5'
+                      : 'border-slate-200 bg-white'
                   }`}
                 >
                   <div className="text-slate-800 font-medium leading-relaxed">
@@ -353,19 +405,19 @@ export function QuestionRenderer({
                         assignMatchSlot(lItem.index, selectedMatchChip);
                       }
                     }}
-                    className={`min-h-[50px] rounded-xl border-2 border-dashed px-3.5 py-2.5 flex items-center justify-between gap-2 transition-all ${
+                    className={`min-h-[48px] rounded-xl border-2 border-dashed px-3.5 py-2.5 flex items-center justify-between gap-2 transition-colors ${
                       isDragOver
-                        ? 'border-blue-600 bg-blue-100/70'
+                        ? 'border-[#1e3a5f] bg-[#1e3a5f]/15'
                         : assignedVal
-                        ? 'border-blue-600 bg-indigo-50/80 border-solid'
+                        ? 'border-[#1e3a5f] bg-[#1e3a5f]/5 border-solid'
                         : selectedMatchChip
-                        ? 'border-blue-400 bg-blue-50/40 cursor-pointer'
+                        ? 'border-[#1e3a5f]/50 bg-[#1e3a5f]/5 cursor-pointer'
                         : 'border-slate-300 bg-slate-50/80'
                     }`}
                   >
                     {assignedVal ? (
                       <>
-                        <span className="text-sm font-bold text-blue-950">{assignedVal}</span>
+                        <span className="text-sm font-bold text-[#1e3a5f]">{assignedVal}</span>
                         <button
                           type="button"
                           onClick={(e) => {

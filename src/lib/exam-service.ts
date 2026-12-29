@@ -2,13 +2,13 @@ import {
   supabase,
   SUPABASE_URL,
   SUPABASE_ANON_KEY,
-  normalizeDriveImageUrl,
   formatWibTimestamp,
   getErrorMessage,
 } from './supabase';
 import type {
   AppSettings,
   ButirSoal,
+  ExamAccessMode,
   ExamAnswerValue,
   ExamQuestion,
   LocalExamSnapshot,
@@ -17,24 +17,59 @@ import type {
 } from '@/types';
 
 export const DEFAULT_EXIT_TOKEN = 'SMAM18EXIT';
+export const DEFAULT_BATAS_PELANGGARAN = 3;
+export const DEFAULT_MODE_AKSES_UJIAN: ExamAccessMode = 'all';
+export const DEFAULT_LOGIN_SISWA_AKTIF = true;
+
+function parseBatasPelanggaran(raw?: string | null): number {
+  const n = Number(String(raw ?? '').trim());
+  if (!Number.isFinite(n)) return DEFAULT_BATAS_PELANGGARAN;
+  return Math.min(10, Math.max(1, Math.round(n)));
+}
+
+function parseModeAksesUjian(raw?: string | null): ExamAccessMode {
+  const v = String(raw ?? '').trim().toLowerCase();
+  if (v === 'exambro_only' || v === 'wajib exambro / seb' || v === 'exambro') {
+    return 'exambro_only';
+  }
+  return 'all';
+}
+
+function parseLoginSiswaAktif(raw?: string | null): boolean {
+  const v = String(raw ?? '').trim().toLowerCase();
+  if (
+    v === 'false' ||
+    v === '0' ||
+    v === 'ditutup' ||
+    v === 'ditutup sementara' ||
+    v === 'tutup'
+  ) {
+    return false;
+  }
+  return true;
+}
 
 export async function getAppSettings(): Promise<AppSettings> {
-  const { data, error } = await supabase.from('pengaturan').select('*');
-  if (error) throw error;
+  const { data, error } = await supabase.from('pengaturan').select('key, value');
+  if (error) throw new Error(getErrorMessage(error));
   const result: AppSettings = {
     logoUrl: '/sipena-logo.jpeg',
-    title: 'Sistem Penilaian Akademik ( SIPENA )',
+    title: 'SIPENA',
     subtitle: 'SMA Muhammadiyah 18 Jakarta',
     exitToken: DEFAULT_EXIT_TOKEN,
+    batasPelanggaran: DEFAULT_BATAS_PELANGGARAN,
+    modeAksesUjian: DEFAULT_MODE_AKSES_UJIAN,
+    loginSiswaAktif: DEFAULT_LOGIN_SISWA_AKTIF,
   };
-  (data || []).forEach((row: { key: string; value: string }) => {
-    if (row.key === 'logoUrl' && row.value && row.value.trim()) {
-      result.logoUrl = normalizeDriveImageUrl(row.value);
-    }
-    if (row.key === 'title' && row.value) result.title = row.value;
-    if (row.key === 'subtitle' && row.value) result.subtitle = row.value;
+  (data || []).forEach((row: { key?: string; value?: string }) => {
     if (row.key === 'exitToken' && row.value && row.value.trim()) {
-      result.exitToken = row.value.trim();
+      result.exitToken = row.value.trim().toUpperCase();
+    } else if (row.key === 'batas_pelanggaran') {
+      result.batasPelanggaran = parseBatasPelanggaran(row.value);
+    } else if (row.key === 'mode_akses_ujian') {
+      result.modeAksesUjian = parseModeAksesUjian(row.value);
+    } else if (row.key === 'login_siswa_aktif') {
+      result.loginSiswaAktif = parseLoginSiswaAktif(row.value);
     }
   });
   return result;
@@ -599,7 +634,7 @@ export async function submitTkaExam(
 
   if (insertError) {
     throw new Error(
-      getErrorMessage(insertError) || 'Gagal menyimpan jawaban ke server Supabase.'
+      getErrorMessage(insertError) || 'Gagal menyimpan jawaban ke server.'
     );
   }
 

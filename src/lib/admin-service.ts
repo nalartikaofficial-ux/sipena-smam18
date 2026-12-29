@@ -381,17 +381,31 @@ export async function deleteGuru(id: number | string): Promise<void> {
   if (error) throw new Error(getErrorMessage(error));
 }
 
-// --- PENGATURAN ---
+// --- PENGATURAN (key-value) ---
+// Tidak menyentuh baris warisan (logoUrl, title, subtitle) agar aman untuk riwayat database.
 export async function saveAppSettings(settings: AppSettings): Promise<void> {
+  const safeBatas = Math.min(
+    10,
+    Math.max(1, Math.round(Number(settings.batasPelanggaran) || 3))
+  );
+  const safeToken = (settings.exitToken ?? '').trim().toUpperCase() || 'SMAM18EXIT';
+  const safeMode =
+    settings.modeAksesUjian === 'exambro_only'
+      ? 'Wajib Exambro / SEB'
+      : 'Website & Exambro';
+  const safeLoginStatus = settings.loginSiswaAktif ? 'true' : 'false';
+
   const entries = [
-    { key: 'logoUrl', value: settings.logoUrl },
-    { key: 'title', value: settings.title },
-    { key: 'subtitle', value: settings.subtitle },
+    { key: 'exitToken', value: safeToken },
+    { key: 'batas_pelanggaran', value: String(safeBatas) },
+    { key: 'mode_akses_ujian', value: safeMode },
+    { key: 'login_siswa_aktif', value: safeLoginStatus },
   ];
-  if (settings.exitToken !== undefined && settings.exitToken.trim() !== '') {
-    entries.push({ key: 'exitToken', value: settings.exitToken.trim() });
-  }
-  for (const entry of entries) {
-    await supabase.from('pengaturan').upsert(entry, { onConflict: 'key' });
+
+  const { error } = await supabase
+    .from('pengaturan')
+    .upsert(entries, { onConflict: 'key' });
+  if (error) {
+    throw new Error(getErrorMessage(error));
   }
 }

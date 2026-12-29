@@ -214,9 +214,18 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
   const [guruList, setGuruList] = useState<Guru[]>([]);
   const [settings, setSettings] = useState<AppSettings>({
     logoUrl: '/sipena-logo.jpeg',
-    title: 'Sistem Penilaian Akademik ( SIPENA )',
+    title: 'SIPENA',
     subtitle: 'SMA Muhammadiyah 18 Jakarta',
+    exitToken: 'SMAM18EXIT',
+    batasPelanggaran: 3,
+    modeAksesUjian: 'all',
+    loginSiswaAktif: true,
   });
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [settingsNotice, setSettingsNotice] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
 
   // Modals
   const [paketModal, setPaketModal] = useState<Partial<PaketSoal> | null>(null);
@@ -1031,6 +1040,8 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
           <img
             src="/sipena-logo.jpeg"
             alt="Logo SIPENA"
+            loading="eager"
+            decoding="sync"
             className="w-10 h-10 rounded-full object-contain bg-white border border-white/20 shadow-sm shrink-0"
           />
           <div className="min-w-0">
@@ -1189,8 +1200,8 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                 </h1>
                 <p className="text-[11px] sm:text-xs text-slate-500 truncate hidden sm:block">
                   {activeTab === 'ringkasan'
-                    ? `${settings.subtitle || 'SMA Muhammadiyah 18 Jakarta'} • Ringkasan Pelaksanaan Ujian`
-                    : `${settings.subtitle || 'SMA Muhammadiyah 18 Jakarta'} • Login sebagai ${staff.nama}`}
+                    ? 'SMA Muhammadiyah 18 Jakarta • Ringkasan Pelaksanaan Ujian'
+                    : `SMA Muhammadiyah 18 Jakarta • Login sebagai ${staff.nama}`}
                 </p>
               </div>
             </div>
@@ -2878,55 +2889,59 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
 
               <div className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 shadow-sm">
                 <div className="mb-6">
-                  <h2 className="text-base sm:text-lg font-black text-blue-950">
-                    Pengaturan Identitas Sekolah
+                  <h2 className="text-base sm:text-lg font-black text-[#1e3a5f]">
+                    Pengaturan Operasional Ujian
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Perubahan akan langsung tampil pada landing page dan ruang ujian peserta
+                    Atur keamanan, akses perangkat, dan kontrol sesi ujian peserta
                   </p>
                 </div>
+
+                {settingsNotice && (
+                  <div
+                    className={`mb-5 rounded-xl px-4 py-3 text-xs font-semibold border flex items-center justify-between gap-3 ${
+                      settingsNotice.type === 'success'
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                        : 'bg-rose-50 border-rose-200 text-rose-800'
+                    }`}
+                  >
+                    <span>{settingsNotice.text}</span>
+                    <button
+                      type="button"
+                      onClick={() => setSettingsNotice(null)}
+                      aria-label="Tutup pesan"
+                      className="opacity-70 hover:opacity-100 cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+
                 <form
                   onSubmit={async (e) => {
                     e.preventDefault();
-                    await saveAppSettings(settings);
-                    alert('Pengaturan berhasil disimpan!');
+                    setSavingSettings(true);
+                    setSettingsNotice(null);
+                    try {
+                      await saveAppSettings(settings);
+                      setSettingsNotice({
+                        type: 'success',
+                        text: 'Pengaturan operasional ujian berhasil disimpan.',
+                      });
+                    } catch (err) {
+                      console.error('[AdminDashboard] Gagal menyimpan pengaturan:', err);
+                      setSettingsNotice({
+                        type: 'error',
+                        text: `Gagal menyimpan pengaturan: ${getErrorMessage(err)}`,
+                      });
+                    } finally {
+                      setSavingSettings(false);
+                    }
                   }}
                   className="space-y-5"
                 >
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
-                    <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-                        URL Logo Sekolah
-                      </label>
-                      <input
-                        type="text"
-                        value={settings.logoUrl}
-                        onChange={(e) => setSettings({ ...settings, logoUrl: e.target.value })}
-                        className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f] transition-all"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-                        Judul Aplikasi
-                      </label>
-                      <input
-                        type="text"
-                        value={settings.title}
-                        onChange={(e) => setSettings({ ...settings, title: e.target.value })}
-                        className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f] transition-all"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-                        Subjudul / Nama Sekolah
-                      </label>
-                      <input
-                        type="text"
-                        value={settings.subtitle}
-                        onChange={(e) => setSettings({ ...settings, subtitle: e.target.value })}
-                        className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f] transition-all"
-                      />
-                    </div>
+                    {/* 1. Token Keluar Exambro */}
                     <div>
                       <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
                         Token Keluar Exambro (Pengawas)
@@ -2938,23 +2953,100 @@ export function AdminDashboard({ staff, onLogout }: AdminDashboardProps) {
                           setSettings({ ...settings, exitToken: e.target.value.toUpperCase() })
                         }
                         placeholder="Contoh: SMAM18EXIT"
-                        className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm font-mono uppercase tracking-wider focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f] transition-all"
+                        className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm font-mono uppercase tracking-wider focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f] transition-all"
                       />
-                      <p className="text-[11px] text-slate-500 mt-1">
+                      <p className="text-[11px] text-slate-500 mt-1.5">
                         Digunakan pengawas untuk menutup aplikasi Exambro Android dan mereset alarm pelanggaran. Default:{' '}
                         <code className="font-mono font-bold text-slate-700">SMAM18EXIT</code>
+                      </p>
+                    </div>
+
+                    {/* 2. Batas Pelanggaran */}
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                        Batas Pelanggaran (Kunci Otomatis)
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={10}
+                        required
+                        value={settings.batasPelanggaran ?? 3}
+                        onChange={(e) => {
+                          const raw = Number(e.target.value);
+                          setSettings({
+                            ...settings,
+                            batasPelanggaran: Number.isFinite(raw) ? raw : 3,
+                          });
+                        }}
+                        className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm font-bold tabular-nums focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f] transition-all"
+                      />
+                      <p className="text-[11px] text-slate-500 mt-1.5">
+                        Jumlah keluar layar / pindah tab sebelum akun siswa dikunci.
+                      </p>
+                    </div>
+
+                    {/* 3. Mode Akses Ujian */}
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                        Mode Akses Ujian
+                      </label>
+                      <select
+                        value={settings.modeAksesUjian ?? 'all'}
+                        onChange={(e) =>
+                          setSettings({
+                            ...settings,
+                            modeAksesUjian:
+                              e.target.value === 'exambro_only' ? 'exambro_only' : 'all',
+                          })
+                        }
+                        className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f] transition-all cursor-pointer"
+                      >
+                        <option value="all">Website &amp; Exambro</option>
+                        <option value="exambro_only">Wajib Exambro / SEB</option>
+                      </select>
+                      <p className="text-[11px] text-slate-500 mt-1.5">
+                        Batasi login siswa hanya lewat aplikasi ujian resmi bila diperlukan.
+                      </p>
+                    </div>
+
+                    {/* 4. Status Akses Login Siswa */}
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                        Status Akses Login Siswa
+                      </label>
+                      <select
+                        value={settings.loginSiswaAktif ? 'open' : 'closed'}
+                        onChange={(e) =>
+                          setSettings({
+                            ...settings,
+                            loginSiswaAktif: e.target.value === 'open',
+                          })
+                        }
+                        className={`w-full px-4 py-2.5 rounded-xl border text-sm font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/25 focus:border-[#1e3a5f] transition-all cursor-pointer ${
+                          settings.loginSiswaAktif
+                            ? 'border-emerald-200 bg-emerald-50/40 text-emerald-800'
+                            : 'border-rose-200 bg-rose-50/60 text-rose-800'
+                        }`}
+                      >
+                        <option value="open">Dibuka</option>
+                        <option value="closed">Ditutup Sementara</option>
+                      </select>
+                      <p className="text-[11px] text-slate-500 mt-1.5">
+                        Menutup akses masuk peserta baru tanpa mengunci panel admin/guru.
                       </p>
                     </div>
                   </div>
                   <div className="pt-1 flex justify-end">
                     <button
                       type="submit"
-                      className="px-6 py-2.5 rounded-xl bg-[#1e3a5f] hover:bg-[#162d4a] text-white text-sm font-bold shadow-xs transition-colors cursor-pointer"
+                      disabled={savingSettings}
+                      className="px-6 py-2.5 rounded-xl bg-[#1e3a5f] hover:bg-[#162d4a] disabled:opacity-60 text-white text-sm font-bold shadow-xs transition-colors cursor-pointer"
                     >
-                      Simpan Pengaturan
+                      {savingSettings ? 'Menyimpan...' : 'Simpan Pengaturan'}
                     </button>
                   </div>
-              </form>
+                </form>
               </div>
 
               {/* Arsip & Pembersihan Database (Hanya Admin) */}

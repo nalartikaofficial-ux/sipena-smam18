@@ -19,7 +19,6 @@ import {
   ShieldCheck,
   Smartphone,
   Tablet,
-  UserCheck,
   X,
 } from 'lucide-react';
 import type {
@@ -53,8 +52,12 @@ export default function HomePage() {
   const [loadingClassMapel, setLoadingClassMapel] = useState(false);
   const [settings, setSettings] = useState<AppSettings>({
     logoUrl: '/sipena-logo.jpeg',
-    title: 'Sistem Penilaian Akademik ( SIPENA )',
+    title: 'SIPENA',
     subtitle: 'SMA Muhammadiyah 18 Jakarta',
+    exitToken: 'SMAM18EXIT',
+    batasPelanggaran: 3,
+    modeAksesUjian: 'all',
+    loginSiswaAktif: true,
   });
 
   // Login form state
@@ -81,8 +84,16 @@ export default function HomePage() {
     score: number;
     answered: number;
     total: number;
+    completedAt: string;
     submitStatus: 'success' | 'error';
   } | null>(null);
+
+  const blockedByLoginClosed = !settings.loginSiswaAktif;
+  const blockedByExambroOnly =
+    settings.loginSiswaAktif &&
+    settings.modeAksesUjian === 'exambro_only' &&
+    !exambroMode;
+  const loginBlocked = blockedByLoginClosed || blockedByExambroOnly;
 
   const [notice, setNotice] = useState<{ title: string; message: string; danger?: boolean } | null>(
     null
@@ -185,6 +196,24 @@ export default function HomePage() {
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (blockedByLoginClosed) {
+      setNotice({
+        title: 'Login Ditutup Sementara',
+        message:
+          'Sesi login peserta sedang ditutup sementara oleh pengawas ujian. Silakan tunggu arahan selanjutnya.',
+        danger: true,
+      });
+      return;
+    }
+    if (blockedByExambroOnly) {
+      setNotice({
+        title: 'Wajib Menggunakan Exambro / SEB',
+        message:
+          'Ujian saat ini hanya dapat diakses melalui aplikasi resmi SIPENA Exambro (Android) atau Safe Exam Browser (Laptop / iPhone / iPad).',
+        danger: true,
+      });
+      return;
+    }
     setLoadingLogin(true);
     try {
       const res = await authenticateStudent(nisn, tingkat, kelas, mapel);
@@ -270,7 +299,31 @@ export default function HomePage() {
         initialIndex={examData.snapshot?.currentIndex || 0}
         initialDurationSeconds={examData.durationSeconds}
         onExamFinished={(res) => {
-          setFinishResult({ ...res, submitStatus: 'success' });
+          const now = new Date();
+          const months = [
+            'Jan',
+            'Feb',
+            'Mar',
+            'Apr',
+            'Mei',
+            'Jun',
+            'Jul',
+            'Agu',
+            'Sep',
+            'Okt',
+            'Nov',
+            'Des',
+          ];
+          const day = String(now.getDate()).padStart(2, '0');
+          const mon = months[now.getMonth()];
+          const year = now.getFullYear();
+          const hh = String(now.getHours()).padStart(2, '0');
+          const mm = String(now.getMinutes()).padStart(2, '0');
+          setFinishResult({
+            ...res,
+            completedAt: `${day} ${mon} ${year} • ${hh}:${mm}`,
+            submitStatus: 'success',
+          });
           setView('finished');
         }}
         onAccountLocked={(reason) => {
@@ -284,6 +337,302 @@ export default function HomePage() {
           });
         }}
       />
+    );
+  }
+
+  if (view === 'confirm' && student) {
+    const maxViolations = Math.min(10, Math.max(1, Number(settings.batasPelanggaran) || 3));
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4 sm:p-6">
+        <div className="w-full max-w-2xl bg-white border border-slate-200/80 rounded-2xl shadow-sm overflow-hidden">
+          <div className="h-2 w-full bg-[#1e3a5f]" />
+
+          {/* Header */}
+          <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <img
+                src="/sipena-logo.jpeg"
+                alt="Logo SIPENA"
+                width={44}
+                height={44}
+                loading="eager"
+                decoding="sync"
+                className="w-11 h-11 rounded-full object-contain bg-white border border-slate-200 shrink-0"
+              />
+              <div className="min-w-0">
+                <h1 className="text-lg sm:text-xl font-black text-[#1e3a5f] leading-tight truncate">
+                  Konfirmasi Peserta &amp; Token Ujian
+                </h1>
+                <p className="text-xs text-slate-500 mt-0.5 truncate">
+                  SIPENA &mdash; SMA Muhammadiyah 18 Jakarta
+                </p>
+              </div>
+            </div>
+
+            <span
+              className={`px-3 py-1 rounded-full text-[11px] font-bold inline-flex items-center gap-1.5 shrink-0 ${
+                exambroMode
+                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                  : 'bg-[#1e3a5f]/10 text-[#1e3a5f] border border-[#1e3a5f]/15'
+              }`}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  exambroMode ? 'bg-emerald-500' : 'bg-[#1e3a5f]'
+                }`}
+              />
+              <span>{exambroMode ? 'Exambro' : 'Website'}</span>
+            </span>
+          </div>
+
+          <div className="p-6 space-y-5">
+            {/* Ringkasan Identitas 2 Kolom */}
+            <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs sm:text-sm">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  Nama Peserta
+                </p>
+                <p className="font-bold text-slate-900 mt-0.5">{student.nama}</p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  No. Peserta
+                </p>
+                <p className="font-mono font-bold text-slate-900 mt-0.5 tabular-nums">
+                  {student.nisn}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  Kelas / Ruang
+                </p>
+                <p className="font-semibold text-slate-800 mt-0.5">
+                  {student.kelas} / {student.ruang}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  Mata Pelajaran
+                </p>
+                <p className="font-bold text-[#1e3a5f] mt-0.5">{student.mataPelajaran}</p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  Jumlah Soal
+                </p>
+                <p className="font-semibold text-slate-800 mt-0.5 tabular-nums">
+                  Ditampilkan setelah token valid
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  Durasi
+                </p>
+                <p className="inline-flex items-center gap-1.5 font-bold text-slate-900 mt-0.5 tabular-nums">
+                  <Clock className="w-4 h-4 text-[#1e3a5f]" />
+                  <span>{student.waktuMenit} Menit</span>
+                </p>
+              </div>
+            </div>
+
+            {/* Kotak Aturan Ringkas */}
+            <div className="rounded-xl bg-amber-50/80 border border-amber-200 p-4 space-y-2 text-xs text-amber-950">
+              <div className="flex items-center gap-2 font-bold text-amber-900">
+                <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>Tata Tertib Ujian</span>
+              </div>
+              <ul className="list-disc list-inside space-y-1 text-amber-900/90 leading-relaxed">
+                <li>
+                  Dilarang berpindah tab, membuka aplikasi lain, atau keluar dari layar ujian.
+                </li>
+                <li>
+                  Akun akan dikunci otomatis setelah{' '}
+                  <strong className="tabular-nums">{maxViolations}x</strong> pelanggaran terdeteksi.
+                </li>
+                <li>
+                  Jawaban tersimpan sementara di perangkat dan dikirim ke server saat Anda menekan{' '}
+                  <strong>Kumpulkan Ujian</strong>.
+                </li>
+                <li>
+                  Gunakan tombol <strong>Ragu-ragu</strong> untuk menandai soal yang ingin diperiksa
+                  kembali.
+                </li>
+              </ul>
+            </div>
+
+            {/* Input Token & Aksi */}
+            <form onSubmit={handleStartExam} className="space-y-4">
+              <div>
+                <label
+                  htmlFor="confirm-token"
+                  className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-600 mb-2"
+                >
+                  <KeyRound className="w-3.5 h-3.5 text-[#1e3a5f]" />
+                  <span>Token Ujian (dari Pengawas)</span>
+                </label>
+                <input
+                  id="confirm-token"
+                  type="text"
+                  required
+                  autoComplete="off"
+                  value={token}
+                  onChange={(e) => setToken(e.target.value.toUpperCase())}
+                  placeholder="MASUKKAN TOKEN"
+                  className="w-full h-12 px-4 rounded-xl border-2 border-slate-200 bg-slate-50 text-center text-lg font-black font-mono uppercase tracking-[0.25em] text-[#1e3a5f] placeholder:text-slate-400 placeholder:text-xs placeholder:tracking-widest focus:bg-white focus:border-[#1e3a5f] focus:ring-2 focus:ring-[#1e3a5f]/20 focus:outline-none transition-all"
+                />
+              </div>
+
+              <div className="flex flex-col-reverse sm:flex-row items-center gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStudent(null);
+                    setToken('');
+                    setView('login');
+                  }}
+                  className="w-full sm:w-auto px-5 h-11 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50 flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span>Kembali</span>
+                </button>
+                <button
+                  type="submit"
+                  disabled={loadingToken}
+                  className="w-full sm:flex-1 h-11 rounded-xl bg-[#1e3a5f] hover:bg-[#162d4a] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-xs transition-colors disabled:opacity-60 cursor-pointer"
+                >
+                  <PlayCircle className="w-4 h-4" />
+                  <span>{loadingToken ? 'Memverifikasi Token...' : 'Mulai Ujian'}</span>
+                  {!loadingToken && <ArrowRight className="w-4 h-4" />}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <p className="text-[11px] text-slate-400 mt-6 text-center">
+          &copy; 2026 SIPENA &mdash; SMA Muhammadiyah 18 Jakarta
+        </p>
+
+        {notice && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60">
+            <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+              <h3
+                className={`text-lg font-bold mb-2 ${
+                  notice.danger ? 'text-rose-600' : 'text-slate-900'
+                }`}
+              >
+                {notice.title}
+              </h3>
+              <p className="text-sm text-slate-600 whitespace-pre-line mb-5">{notice.message}</p>
+              <button
+                type="button"
+                onClick={() => setNotice(null)}
+                className="w-full py-2.5 rounded-lg bg-[#1e3a5f] hover:bg-[#162d4a] text-white text-sm font-semibold cursor-pointer"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (view === 'finished' && finishResult) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4 sm:p-6">
+        <div className="w-full max-w-lg bg-white border border-slate-200/80 rounded-2xl shadow-sm overflow-hidden">
+          <div className="h-2 w-full bg-[#1e3a5f]" />
+
+          <div className="p-6 sm:p-8 text-center space-y-5">
+            <div className="w-16 h-16 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center mx-auto">
+              <CheckCircle2 className="w-9 h-9" />
+            </div>
+
+            <div className="space-y-1">
+              <h1 className="text-xl sm:text-2xl font-black text-slate-900">
+                Ujian Berhasil Dikumpulkan
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-500">
+                Terima kasih, jawaban Anda telah tersimpan dengan aman.
+              </p>
+            </div>
+
+            <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-4 text-left text-xs sm:text-sm space-y-2.5">
+              {student && (
+                <>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-slate-500">Nama Peserta</span>
+                    <span className="font-bold text-slate-900 text-right">{student.nama}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-slate-500">No. Peserta / Kelas</span>
+                    <span className="font-semibold text-slate-800 tabular-nums text-right">
+                      {student.nisn} &bull; {student.kelas}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-slate-500">Mata Pelajaran</span>
+                    <span className="font-bold text-[#1e3a5f] text-right">
+                      {student.mataPelajaran}
+                    </span>
+                  </div>
+                </>
+              )}
+              <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-200/80">
+                <span className="text-slate-500">Waktu Selesai</span>
+                <span className="font-semibold text-slate-800 tabular-nums">
+                  {finishResult.completedAt}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-slate-500">Soal Terjawab</span>
+                <span className="font-bold text-slate-900 tabular-nums">
+                  {finishResult.answered} / {finishResult.total}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-slate-500">Nilai Akhir</span>
+                <span className="font-black text-[#1e3a5f] text-lg tabular-nums">
+                  {finishResult.score}
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-2.5 pt-1">
+              {finishResult.submitStatus === 'success' && exambroMode && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.dispatchEvent(new Event('sipena-authorized-exit'));
+                  }}
+                  className="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-xs cursor-pointer"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span>Selesai &amp; Keluar Aplikasi</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setView('login');
+                  setStudent(null);
+                  setExamData(null);
+                  setFinishResult(null);
+                  setToken('');
+                }}
+                className="w-full h-11 rounded-xl bg-[#1e3a5f] hover:bg-[#162d4a] text-white font-bold text-sm cursor-pointer"
+              >
+                Kembali ke Halaman Awal
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <p className="text-[11px] text-slate-400 mt-6 text-center">
+          &copy; 2026 SIPENA &mdash; SMA Muhammadiyah 18 Jakarta
+        </p>
+      </div>
     );
   }
 
@@ -476,10 +825,44 @@ export default function HomePage() {
                   <h2 className="text-2xl font-bold text-[#1e3a5f] text-center">
                     Login Peserta Ujian
                   </h2>
-                  <p className="text-xs text-slate-500 text-center mt-1 mb-6">
+                  <p className="text-xs text-slate-500 text-center mt-1 mb-5">
                     Masukkan nomor peserta dan pilih sesi ujian Anda
                   </p>
                 </div>
+
+                {blockedByLoginClosed && (
+                  <div className="mb-4 rounded-xl bg-rose-50 border border-rose-200 p-3.5 text-xs text-rose-800 flex items-start gap-2.5">
+                    <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                      <p className="font-bold">Login Peserta Ditutup Sementara</p>
+                      <p className="leading-relaxed text-rose-700">
+                        Sesi masuk peserta sedang ditutup sementara oleh pengawas ujian. Silakan
+                        tunggu pengumuman untuk login kembali.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {blockedByExambroOnly && (
+                  <div className="mb-4 rounded-xl bg-amber-50 border border-amber-200 p-3.5 text-xs text-amber-900 flex items-start gap-2.5">
+                    <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                      <p className="font-bold">Wajib Aplikasi Exambro / SEB</p>
+                      <p className="leading-relaxed text-amber-800">
+                        Ujian saat ini hanya dapat diakses melalui{' '}
+                        <strong>SIPENA Exambro (Android)</strong> atau{' '}
+                        <strong>Safe Exam Browser</strong>.
+                      </p>
+                      <a
+                        href="#unduh-aplikasi"
+                        className="inline-flex items-center gap-1 font-bold text-[#1e3a5f] hover:underline pt-0.5"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Unduh Aplikasi Exambro / SEB</span>
+                      </a>
+                    </div>
+                  </div>
+                )}
 
                 <form onSubmit={handleLoginSubmit} className="space-y-4">
                   <div>
@@ -590,11 +973,19 @@ export default function HomePage() {
 
                   <button
                     type="submit"
-                    disabled={loadingLogin}
-                    className="w-full bg-[#1e3a5f] hover:bg-[#162d4a] text-white font-semibold py-3 rounded-xl transition flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+                    disabled={loadingLogin || loginBlocked}
+                    className="w-full bg-[#1e3a5f] hover:bg-[#162d4a] text-white font-semibold py-3 rounded-xl transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                   >
-                    <span>{loadingLogin ? 'Memverifikasi...' : 'Lanjut ke Konfirmasi Tes'}</span>
-                    <ArrowRight className="w-4 h-4" />
+                    <span>
+                      {loadingLogin
+                        ? 'Memverifikasi...'
+                        : blockedByLoginClosed
+                        ? 'Login Ditutup Sementara'
+                        : blockedByExambroOnly
+                        ? 'Gunakan Exambro / SEB'
+                        : 'Lanjut ke Konfirmasi Tes'}
+                    </span>
+                    {!loginBlocked && <ArrowRight className="w-4 h-4" />}
                   </button>
                 </form>
 
@@ -625,174 +1016,6 @@ export default function HomePage() {
                 )}
               </>
             )}
-
-              {/* VIEW: KONFIRMASI PESERTA & TOKEN */}
-              {view === 'confirm' && student && (
-                <div className="space-y-4">
-                  <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-[#1e3a5f]/10 text-[#1e3a5f] flex items-center justify-center shrink-0">
-                      <UserCheck className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h2 className="text-lg font-black text-[#1e3a5f] leading-tight">
-                        Konfirmasi Data Peserta
-                      </h2>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        Periksa identitas &amp; masukkan token ujian
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="bg-slate-50 rounded-xl p-4 border border-slate-200/80 space-y-2.5 text-xs">
-                    <div className="pb-2 border-b border-slate-200/70">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        Nama Lengkap
-                      </p>
-                      <p className="text-sm font-extrabold text-slate-900 mt-0.5">
-                        {student.nama}
-                      </p>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <div>
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                          NISN
-                        </p>
-                        <p className="font-mono font-bold text-slate-800">{student.nisn}</p>
-                      </div>
-                      <div>
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                          Kelas / Ruang
-                        </p>
-                        <p className="font-semibold text-slate-800">
-                          {student.kelas} / {student.ruang}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                          Mata Pelajaran
-                        </p>
-                        <p className="font-bold text-[#1e3a5f]">{student.mataPelajaran}</p>
-                      </div>
-                      <div>
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                          Waktu
-                        </p>
-                        <p className="inline-flex items-center gap-1 font-bold text-slate-800">
-                          <Clock className="w-3.5 h-3.5 text-[#1e3a5f]" />
-                          {student.waktuMenit} Menit
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="rounded-xl bg-amber-50/80 border border-amber-200/90 p-3 text-[11px] text-amber-900 flex items-start gap-2">
-                    <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                    <span>
-                      Dilarang berpindah tab atau memperkecil layar. Akun akan terkunci otomatis jika terdeteksi pelanggaran.
-                    </span>
-                  </div>
-
-                  <form onSubmit={handleStartExam} className="space-y-3">
-                    <div>
-                      <label
-                        htmlFor="confirm-token"
-                        className="flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-700 mb-1.5"
-                      >
-                        <KeyRound className="w-3.5 h-3.5 text-[#1e3a5f]" />
-                        <span>Token Ujian (dari Pengawas)</span>
-                      </label>
-                      <input
-                        id="confirm-token"
-                        type="text"
-                        required
-                        autoComplete="off"
-                        value={token}
-                        onChange={(e) => setToken(e.target.value.toUpperCase())}
-                        placeholder="MASUKKAN TOKEN"
-                        className="w-full h-11 px-4 rounded-lg border-2 border-[#1e3a5f]/25 bg-slate-50 text-center text-base font-black font-mono uppercase tracking-[0.25em] text-[#1e3a5f] placeholder:text-slate-400 placeholder:text-xs placeholder:tracking-widest focus:bg-white focus:border-[#1e3a5f] focus:ring-4 focus:ring-[#1e3a5f]/15 focus:outline-none transition-all"
-                      />
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setStudent(null);
-                          setToken('');
-                          setView('login');
-                        }}
-                        className="px-4 h-10 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50 flex items-center justify-center gap-1.5 cursor-pointer"
-                      >
-                        <LogOut className="w-3.5 h-3.5" />
-                        <span>Kembali</span>
-                      </button>
-                      <button
-                        type="submit"
-                        disabled={loadingToken}
-                        className="flex-1 h-10 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition-all disabled:opacity-60 cursor-pointer"
-                      >
-                        <PlayCircle className="w-4 h-4" />
-                        <span>{loadingToken ? 'Menyiapkan...' : 'Mulai Ujian'}</span>
-                      </button>
-                    </div>
-                  </form>
-                </div>
-              )}
-
-              {/* VIEW: UJIAN SELESAI */}
-              {view === 'finished' && finishResult && (
-                <div className="text-center space-y-4">
-                  <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center mx-auto">
-                    <CheckCircle2 className="w-8 h-8" />
-                  </div>
-                  <div>
-                    <h2 className="text-xl font-black text-slate-900">Ujian Selesai!</h2>
-                    <p className="text-xs text-slate-500 mt-1">
-                      Terima kasih, jawaban Anda telah berhasil disimpan ke server.
-                    </p>
-                  </div>
-                  <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 text-xs space-y-2">
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">Soal Terjawab</span>
-                      <span className="font-bold text-slate-900">
-                        {finishResult.answered} / {finishResult.total}
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">Nilai Akhir</span>
-                      <span className="font-black text-[#1e3a5f] text-base">
-                        {finishResult.score}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    {finishResult.submitStatus === 'success' && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          window.dispatchEvent(new Event('sipena-authorized-exit'));
-                        }}
-                        className="w-full h-10 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm cursor-pointer"
-                      >
-                        <LogOut className="w-4 h-4" />
-                        <span>Selesai &amp; Keluar Aplikasi</span>
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setView('login');
-                        setStudent(null);
-                        setExamData(null);
-                        setFinishResult(null);
-                        setToken('');
-                      }}
-                      className="w-full h-10 rounded-lg bg-[#1e3a5f] hover:bg-[#162d4a] text-white font-bold text-sm cursor-pointer"
-                    >
-                      {exambroMode ? 'Kembali ke Login Peserta' : 'Login Peserta Lain'}
-                    </button>
-                  </div>
-                </div>
-              )}
           </div>
 
           {/* Footer Kanan Bawah */}
