@@ -10,6 +10,7 @@ import {
   Clock,
   Download,
   ExternalLink,
+  GraduationCap,
   HelpCircle,
   KeyRound,
   Laptop,
@@ -798,22 +799,22 @@ export default function HomePage() {
         {/* PANEL KANAN (lg:col-span-5): Latar Bersih + Kartu Login Terpusat */}
         <div className="lg:col-span-5 bg-slate-50 flex flex-col items-center justify-center p-6 lg:p-10">
           <div className="bg-white border border-slate-200/80 rounded-2xl shadow-xl shadow-slate-900/5 w-full max-w-md p-6 sm:p-8">
-            {/* Badge Status di Tengah Atas */}
-            <div className="flex flex-col items-center mb-4">
-              <span
-                className={`text-xs font-medium px-3 py-1 rounded-full inline-flex items-center gap-1.5 ${
-                  exambroMode
-                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                    : 'bg-sky-50 text-[#1e3a5f]'
-                }`}
-              >
-                <span
-                  className={`w-2 h-2 rounded-full ${
-                    exambroMode ? 'bg-emerald-500 animate-pulse' : 'bg-[#1e3a5f]'
-                  }`}
-                />
-                <span>{exambroMode ? 'Mode Exambro Aktif' : 'Portal Peserta Ujian'}</span>
-              </span>
+            {/* Badge Status / Eyebrow di Tengah Atas */}
+            <div className="flex flex-col items-center mb-2.5">
+              {exambroMode ? (
+                <span className="text-xs font-medium px-3 py-1 rounded-full inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                  <span>Mode Exambro Aktif</span>
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#1e3a5f]">
+                  <GraduationCap
+                    className="h-3.5 w-3.5 shrink-0 text-[#1e3a5f]"
+                    strokeWidth={2}
+                  />
+                  <span>Portal Peserta Ujian</span>
+                </span>
+              )}
             </div>
 
             {/* VIEW: LOGIN PESERTA */}
